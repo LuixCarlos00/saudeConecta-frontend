@@ -5,6 +5,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { AtendimentoRoutingModule } from './atendimento-routing.module';
+import { ResumoClinicoComponent } from 'src/app/features/atendimento/components/resumo-clinico/resumo-clinico.component';
 import { HistoricoRegistroCardComponent } from 'src/app/features/atendimento/components/historico-registro-card/historico-registro-card.component';
 import { TabelaAgendaMedicoComponent } from 'src/app/features/atendimento/components/tabela-agenda/tabela-agenda-medico.component';
 import { AbaCodigosTussCidComponent } from 'src/app/features/atendimento/pages/prontuario-dentista/aba-codigos-tuss-cid/aba-codigos-tuss-cid.component';
@@ -43,6 +44,7 @@ import { ProntuarioComponent } from 'src/app/features/atendimento/pages/prontuar
     AbaExameObjetivoMedicoComponent,
     AbaHistoricoMedicoComponent,
     HistoricoRegistroCardComponent,
+    ResumoClinicoComponent,
     AbaIdentificacaoMedicoComponent,
     AbaPlanejamentoMedicoComponent,
     EditarProntuarioMedicoComponent,

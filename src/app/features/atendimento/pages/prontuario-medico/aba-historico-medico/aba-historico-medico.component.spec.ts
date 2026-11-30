@@ -20,7 +20,6 @@ describe('AbaHistoricoMedicoComponent - edição de registro', () => {
       providers: [
         AbaHistoricoMedicoComponent,
         { provide: ConsultaApiService, useValue: consultaApi },
-        { provide: IALocalService, useValue: {} },
         { provide: EdicaoProntuarioService, useValue: edicao },
       ],
     });
@@ -51,5 +50,29 @@ describe('AbaHistoricoMedicoComponent - edição de registro', () => {
     edicao.ehDonoDoProntuario.and.returnValue(true);
     expect(aba.ehDonoDoProntuario({ ...registro, profissionalUsuarioId: 8 })).toBeTrue();
     expect(edicao.ehDonoDoProntuario).toHaveBeenCalledWith(8);
+  });
+
+  describe('resumo do histórico', () => {
+    it('calcula o resumo do tipo MEDICO com o histórico carregado', () => {
+      const ia = TestBed.inject(IALocalService);
+      spyOn(ia, 'analisarHistorico').and.callThrough();
+      aba.gerarResumo();
+      expect(ia.analisarHistorico).toHaveBeenCalledOnceWith([registro], 'medico');
+      expect(aba.resumo?.totalConsultas).toBe(1);
+    });
+
+    it('falha no cálculo deixa o resumo vazio, sem quebrar a tela', () => {
+      spyOn(TestBed.inject(IALocalService), 'analisarHistorico').and.throwError('quebrou');
+      spyOn(console, 'error');
+      aba.gerarResumo();
+      expect(aba.resumo).toBeNull();
+    });
+
+    it('recarregar o histórico depois de editar descarta o resumo antigo', () => {
+      aba.gerarResumo();
+      edicao.editar.and.returnValue(of(true));
+      aba.editarRegistro(registro);
+      expect(aba.resumo).toBeNull();
+    });
   });
 });
