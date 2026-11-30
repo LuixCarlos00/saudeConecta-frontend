@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { ConsultaApiService } from 'src/app/core/data-access/consulta-api.service';
-import { IALocalService } from 'src/app/features/atendimento/data-access/ia-local.service';
 import { EdicaoProntuarioService } from 'src/app/features/atendimento/data-access/edicao-prontuario.service';
 import { AbaHistoricoComponent } from './aba-historico.component';
 
@@ -20,7 +19,6 @@ describe('AbaHistoricoComponent - edição de registro', () => {
       providers: [
         AbaHistoricoComponent,
         { provide: ConsultaApiService, useValue: consultaApi },
-        { provide: IALocalService, useValue: {} },
         { provide: EdicaoProntuarioService, useValue: edicao },
       ],
     });

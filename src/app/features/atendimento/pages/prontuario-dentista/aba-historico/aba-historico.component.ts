@@ -1,13 +1,10 @@
-import { Component, Input, OnInit, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, Input, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { ConsultaApiService } from 'src/app/core/data-access/consulta-api.service';
 import { TipoProntuario } from 'src/app/features/atendimento/data-access/consulta-edicao';
 import { EdicaoProntuarioService } from 'src/app/features/atendimento/data-access/edicao-prontuario.service';
+import { ResumoClinicoComponent } from 'src/app/features/atendimento/components/resumo-clinico/resumo-clinico.component';
 import { HistoricoCompletoPacienteResponse } from 'src/app/shared/models/historico-completo-paciente-response.interface';
-import { IALocalService, ResumoClinico } from 'src/app/features/atendimento/data-access/ia-local.service';
-
-type AbaResumo = 'visao' | 'vitais' | 'timeline' | 'recomendacoes';
 
 @Component({
   selector: 'app-aba-historico',
@@ -23,20 +20,17 @@ export class AbaHistoricoComponent implements OnInit, OnDestroy {
   /** Tipo de prontuário que esta aba edita. */
   private readonly tipoProntuario: TipoProntuario = 'DENTISTA';
 
-  historicoProntuarios: any[] = [];
+  historicoProntuarios: HistoricoCompletoPacienteResponse[] = [];
   historicoCarregado = false;
   historicoLoading = false;
 
-  resumo: ResumoClinico | null = null;
-  gerandoResumo = false;
-  exibirResumo = false;
-  abaAtiva: AbaResumo = 'visao';
+  /** Painel do resumo rápido: descartado a cada recarga do histórico. */
+  @ViewChild('resumoRef') private resumoPainel?: ResumoClinicoComponent;
 
   private readonly destroy$ = new Subject<void>();
 
   constructor(
     private consultaApi: ConsultaApiService,
-    private iaLocal: IALocalService,
     private edicaoProntuario: EdicaoProntuarioService
   ) {}
 
@@ -55,8 +49,7 @@ export class AbaHistoricoComponent implements OnInit, OnDestroy {
     if (this.historicoCarregado) return;
 
     this.historicoLoading = true;
-    this.resumo = null;
-    this.exibirResumo = false;
+    this.resumoPainel?.descartar();
 
     this.consultaApi.BuscandoHistoricoDeConsultasDoPaciente(pacienteId)
       .pipe(takeUntil(this.destroy$))
@@ -117,57 +110,5 @@ export class AbaHistoricoComponent implements OnInit, OnDestroy {
         this.carregarHistoricoPaciente(pacienteId);
       }
     });
-  }
-
-  toggleResumo(): void {
-    if (!this.exibirResumo && !this.resumo) {
-      this.gerarResumo();
-    } else {
-      this.exibirResumo = !this.exibirResumo;
-    }
-  }
-
-  regerarResumo(): void {
-    this.resumo = null;
-    this.gerarResumo();
-  }
-
-  private gerarResumo(): void {
-    if (!this.historicoProntuarios.length || this.gerandoResumo) return;
-    this.gerandoResumo = true;
-    this.exibirResumo = true;
-    this.abaAtiva = 'visao';
-
-    setTimeout(() => {
-      try {
-        this.resumo = this.iaLocal.analisarHistorico(this.historicoProntuarios, 'dentista');
-      } catch (e) {
-        console.error('Erro IA local:', e);
-      }
-      this.gerandoResumo = false;
-    }, 800);
-  }
-
-  setAba(aba: AbaResumo): void {
-    this.abaAtiva = aba;
-  }
-
-  // helpers template
-  getBarWidth(valor: number, max: number): string {
-    return Math.min(100, Math.round((valor / Math.max(max, 1)) * 100)) + '%';
-  }
-
-  calcularImc(peso: string, altura: string): { valor: number; label: string } | null {
-    const p = parseFloat(peso?.replace(',', '.'));
-    const a = parseFloat(altura?.replace(',', '.').replace('m', '').trim());
-    if (!p || !a || a < 1) return null;
-    const h = a < 3 ? a : a / 100;
-    const imc = p / (h * h);
-    let label = '';
-    if (imc < 18.5) label = 'abaixo do peso';
-    else if (imc < 25) label = 'adequado';
-    else if (imc < 30) label = 'sobrepeso';
-    else label = 'obesidade';
-    return { valor: Math.round(imc * 10) / 10, label };
   }
 }

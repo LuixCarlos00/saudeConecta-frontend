@@ -1,0 +1,281 @@
+<div *ngIf="exibindo" class="ia-resumo-painel" aria-live="polite">
+
+  <div *ngIf="gerando" class="ia-loading">
+    <i class="fa-solid fa-wand-magic-sparkles fa-beat-fade"></i>
+    <span>Analisando {{ historico.length }} consulta{{ historico.length > 1 ? 's' : '' }}...</span>
+  </div>
+
+  <div *ngIf="!gerando && !resumo" class="ia-vazio">
+    Não foi possível gerar o resumo deste histórico.
+  </div>
+
+  <ng-container *ngIf="!gerando && resumo">
+
+    <div class="ia-tabs" role="tablist">
+      <button type="button" class="ia-tab" role="tab" [class.ia-tab--active]="abaAtiva === 'visao'" (click)="setAba('visao')">
+        Visão geral
+      </button>
+      <button type="button" class="ia-tab" role="tab" [class.ia-tab--active]="abaAtiva === 'vitais'" (click)="setAba('vitais')">
+        Sinais vitais
+      </button>
+      <button *ngIf="resumo.odonto" type="button" class="ia-tab" role="tab"
+              [class.ia-tab--active]="abaAtiva === 'odonto'" (click)="setAba('odonto')">
+        Odontologia
+      </button>
+      <button type="button" class="ia-tab" role="tab" [class.ia-tab--active]="abaAtiva === 'timeline'" (click)="setAba('timeline')">
+        Linha do tempo
+      </button>
+      <button type="button" class="ia-tab" role="tab" [class.ia-tab--active]="abaAtiva === 'recomendacoes'" (click)="setAba('recomendacoes')">
+        Pontos de atenção
+        <span *ngIf="resumo.recomendacoes[0]?.prioridade === 'alta'" class="ia-dot ia-dot--alta" aria-label="há pontos de prioridade alta"></span>
+      </button>
+      <button type="button" class="ia-tab ia-tab--action" (click)="regerar()" title="Gerar de novo" aria-label="Gerar o resumo de novo">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+    </div>
+
+    <!-- ABA: Visão geral -->
+    <div *ngIf="abaAtiva === 'visao'" class="ia-panel">
+
+      <div class="ia-texto">
+        <div class="ia-texto__cabecalho">
+          <span class="ia-secao__label"><i class="fa-solid fa-wand-magic-sparkles"></i> Resumo com IA</span>
+          <button type="button" class="ia-copiar" (click)="copiarTexto()">
+            <i class="fa-solid" [class.fa-copy]="copia !== 'ok'" [class.fa-check]="copia === 'ok'"></i>
+            {{ copia === 'ok' ? 'Copiado' : copia === 'erro' ? 'Não foi possível copiar' : 'Copiar texto' }}
+          </button>
+        </div>
+        <p *ngFor="let secao of resumo.secoesTexto" class="ia-texto__corpo">
+          <strong>{{ secao.titulo }}.</strong> {{ secao.texto }}
+        </p>
+      </div>
+
+      <div class="ia-metrics">
+        <div class="ia-metric">
+          <span class="ia-metric__label">Consultas</span>
+          <span class="ia-metric__val">{{ resumo.totalConsultas }}</span>
+          <span class="ia-metric__sub">registros encontrados</span>
+        </div>
+        <div class="ia-metric">
+          <span class="ia-metric__label">Acompanhamento</span>
+          <span class="ia-metric__val">{{ !resumo.periodo ? '—' : resumo.periodo.meses ? resumo.periodo.meses + 'm' : resumo.periodo.dias + 'd' }}</span>
+          <span class="ia-metric__sub" *ngIf="resumo.periodo">{{ resumo.periodo.primeira }} — {{ resumo.periodo.ultima }}</span>
+        </div>
+        <div class="ia-metric">
+          <span class="ia-metric__label">Intervalo médio</span>
+          <span class="ia-metric__val">{{ resumo.intervaloDias !== null ? resumo.intervaloDias + 'd' : '—' }}</span>
+          <span class="ia-metric__sub">entre consultas</span>
+        </div>
+      </div>
+
+      <div class="ia-row">
+        <span class="ia-label">Atenção geral</span>
+        <span class="ia-badge" [ngClass]="'ia-badge--' + resumo.gravidadeGeral">
+          <span class="ia-dot" [ngClass]="'ia-dot--' + resumo.gravidadeGeral"></span>
+          {{ resumo.gravidadeGeral | titlecase }}
+        </span>
+      </div>
+
+      <div class="ia-secao" *ngIf="resumo.condicoesCronicas.length">
+        <div class="ia-secao__label">Condições crônicas</div>
+        <div class="ia-chips">
+          <span *ngFor="let c of resumo.condicoesCronicas" class="ia-chip"
+                [class.ia-chip--danger]="c.urgente"
+                [class.ia-chip--warn]="!c.urgente">
+            {{ c.nome }} <em *ngIf="c.frequencia > 1">({{ c.frequencia }}x)</em>
+          </span>
+        </div>
+      </div>
+
+      <div class="ia-secao" *ngIf="resumo.diagnosticos.length">
+        <div class="ia-secao__label">Diagnósticos</div>
+        <div class="ia-chips">
+          <span *ngFor="let d of resumo.diagnosticos" class="ia-chip ia-chip--muted" [title]="d.nome">
+            <strong *ngIf="d.codigo">{{ d.codigo }}</strong> {{ d.nome }} <em *ngIf="d.frequencia > 1">({{ d.frequencia }}x)</em>
+          </span>
+        </div>
+      </div>
+
+      <div class="ia-secao" *ngIf="resumo.alertasClinicos.length">
+        <div class="ia-secao__label">Sintomas de alerta</div>
+        <div class="ia-chips">
+          <span *ngFor="let a of resumo.alertasClinicos" class="ia-chip ia-chip--danger">{{ a }}</span>
+        </div>
+      </div>
+
+      <div class="ia-secao" *ngIf="resumo.medicamentos.length">
+        <div class="ia-secao__label">Medicamentos prescritos</div>
+        <div class="ia-chips">
+          <span *ngFor="let m of resumo.medicamentos" class="ia-chip ia-chip--info">
+            {{ m.nome }} <em *ngIf="m.frequencia > 1">({{ m.frequencia }}x)</em>
+          </span>
+        </div>
+      </div>
+
+      <div class="ia-secao">
+        <div class="ia-secao__label">Frequência de consultas</div>
+        <div class="ia-barra-wrap">
+          <div class="ia-barra-label"><span>Últimos 6 meses</span><span>{{ resumo.frequencia.recente }}</span></div>
+          <div class="ia-barra"><div class="ia-barra-fill" [style.width]="larguraBarra(resumo.frequencia.recente, resumo.totalConsultas)"></div></div>
+        </div>
+        <div class="ia-barra-wrap">
+          <div class="ia-barra-label"><span>6 meses anteriores</span><span>{{ resumo.frequencia.anterior }}</span></div>
+          <div class="ia-barra"><div class="ia-barra-fill ia-barra-fill--muted" [style.width]="larguraBarra(resumo.frequencia.anterior, resumo.totalConsultas)"></div></div>
+        </div>
+        <div class="ia-tendencia">
+          <i class="fa-solid"
+             [class.fa-arrow-trend-up]="resumo.frequencia.tendencia === 'crescente'"
+             [class.fa-arrow-trend-down]="resumo.frequencia.tendencia === 'decrescente'"
+             [class.fa-minus]="resumo.frequencia.tendencia === 'estavel'"></i>
+          {{ resumo.frequencia.descricao }}
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA: Sinais vitais -->
+    <div *ngIf="abaAtiva === 'vitais'" class="ia-panel">
+      <ng-container *ngIf="resumo.vitais as v; else semVitais">
+        <div class="ia-secao__label">Última aferição — {{ v.data }}</div>
+        <div class="ia-vitais-grid">
+          <div class="ia-vital-item" *ngIf="v.pressao">
+            <span class="ia-vital-item__label">Pressão arterial</span>
+            <span class="ia-vital-item__val" [class.ia-val--danger]="resumo.vitaisAnormais.includes('pressao')">{{ v.pressao }} mmHg</span>
+          </div>
+          <div class="ia-vital-item" *ngIf="v.pulso">
+            <span class="ia-vital-item__label">Pulso</span>
+            <span class="ia-vital-item__val" [class.ia-val--danger]="resumo.vitaisAnormais.includes('pulso')">{{ v.pulso }} bpm</span>
+          </div>
+          <div class="ia-vital-item" *ngIf="v.temperatura">
+            <span class="ia-vital-item__label">Temperatura</span>
+            <span class="ia-vital-item__val" [class.ia-val--danger]="resumo.vitaisAnormais.includes('temperatura')">{{ v.temperatura }} °C</span>
+          </div>
+          <div class="ia-vital-item" *ngIf="v.saturacao">
+            <span class="ia-vital-item__label">Saturação SpO₂</span>
+            <span class="ia-vital-item__val" [class.ia-val--danger]="resumo.vitaisAnormais.includes('saturacao')">{{ v.saturacao }}%</span>
+          </div>
+          <div class="ia-vital-item" *ngIf="v.peso">
+            <span class="ia-vital-item__label">Peso</span>
+            <span class="ia-vital-item__val">{{ v.peso }} kg</span>
+          </div>
+          <div class="ia-vital-item" *ngIf="v.altura">
+            <span class="ia-vital-item__label">Altura</span>
+            <span class="ia-vital-item__val">{{ v.altura }} m</span>
+          </div>
+          <div class="ia-vital-item" *ngIf="v.imc as imc">
+            <span class="ia-vital-item__label">IMC estimado</span>
+            <span class="ia-vital-item__val" [class.ia-val--danger]="imc.classificacao !== 'adequado'" [class.ia-val--ok]="imc.classificacao === 'adequado'">
+              {{ imc.valor }} — {{ imc.classificacao }}
+            </span>
+          </div>
+        </div>
+
+        <div class="ia-secao ia-secao--espaco" *ngIf="resumo.vitaisDescricoes.length">
+          <div class="ia-secao__label">Fora da faixa</div>
+          <div class="ia-chips">
+            <span *ngFor="let d of resumo.vitaisDescricoes" class="ia-chip ia-chip--danger">{{ d }}</span>
+          </div>
+        </div>
+
+        <div class="ia-secao ia-secao--espaco">
+          <div class="ia-secao__label">Evolução no período</div>
+          <div class="ia-evolucao" *ngIf="resumo.evolucao.pressaoElevada.total">
+            <i class="fa-solid fa-heart-pulse"></i>
+            Pressão ≥ 140/90 em <strong>{{ resumo.evolucao.pressaoElevada.elevadas }}</strong>
+            de {{ resumo.evolucao.pressaoElevada.total }} aferições
+          </div>
+          <div class="ia-evolucao" *ngIf="resumo.evolucao.peso as peso">
+            <i class="fa-solid fa-weight-scale"></i>
+            Peso de {{ peso.inicial }} kg para {{ peso.final }} kg
+            <strong [class.ia-val--danger]="peso.variacaoPercentual >= 5 || peso.variacaoPercentual <= -5">
+              ({{ peso.variacaoPercentual > 0 ? '+' : '' }}{{ peso.variacaoPercentual }}%)
+            </strong>
+          </div>
+          <div class="ia-vazio" *ngIf="!resumo.evolucao.pressaoElevada.total && !resumo.evolucao.peso">
+            Poucas aferições para mostrar evolução.
+          </div>
+        </div>
+      </ng-container>
+      <ng-template #semVitais>
+        <div class="ia-vazio">Nenhum sinal vital registrado nas consultas.</div>
+      </ng-template>
+    </div>
+
+    <!-- ABA: Odontologia -->
+    <div *ngIf="abaAtiva === 'odonto' && resumo.odonto as o" class="ia-panel">
+      <div class="ia-row">
+        <span class="ia-label">Consultas odontológicas</span>
+        <strong>{{ o.consultas }}</strong>
+      </div>
+      <div class="ia-vitais-grid" *ngIf="o.higieneBucal || o.condicaoGengival">
+        <div class="ia-vital-item" *ngIf="o.higieneBucal">
+          <span class="ia-vital-item__label">Higiene bucal (última)</span>
+          <span class="ia-vital-item__val">{{ o.higieneBucal }}</span>
+        </div>
+        <div class="ia-vital-item" *ngIf="o.condicaoGengival">
+          <span class="ia-vital-item__label">Condição gengival (última)</span>
+          <span class="ia-vital-item__val">{{ o.condicaoGengival }}</span>
+        </div>
+      </div>
+      <div class="ia-secao ia-secao--espaco" *ngIf="o.dentesAtencao.length">
+        <div class="ia-secao__label">Dentes que pedem atenção (último odontograma)</div>
+        <div class="ia-chips">
+          <span *ngFor="let d of o.dentesAtencao" class="ia-chip ia-chip--warn" [title]="d.observacao">
+            <strong>{{ d.numeroFdi }}</strong> {{ d.status }}
+          </span>
+        </div>
+      </div>
+      <div class="ia-secao" *ngIf="o.procedimentos.length">
+        <div class="ia-secao__label">Procedimentos</div>
+        <div class="ia-chips">
+          <span *ngFor="let p of o.procedimentos" class="ia-chip ia-chip--info">
+            {{ p.nome }} <em *ngIf="p.frequencia > 1">({{ p.frequencia }}x)</em>
+          </span>
+        </div>
+      </div>
+      <div class="ia-secao" *ngIf="o.habitosNocivos.length">
+        <div class="ia-secao__label">Hábitos nocivos</div>
+        <div class="ia-chips">
+          <span *ngFor="let h of o.habitosNocivos" class="ia-chip ia-chip--danger">{{ h }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA: Linha do tempo -->
+    <div *ngIf="abaAtiva === 'timeline'" class="ia-panel">
+      <div class="ia-timeline">
+        <div *ngFor="let item of resumo.timeline" class="ia-titem">
+          <div class="ia-titem__dot" [class.ia-titem__dot--odonto]="item.tipo === 'DENTISTA'"></div>
+          <div class="ia-titem__data">
+            {{ item.data }}
+            <span *ngIf="item.profissional"> · {{ item.profissional }}</span>
+          </div>
+          <div class="ia-titem__texto">{{ item.resumo }}</div>
+          <div class="ia-titem__tags">
+            <span *ngFor="let tag of item.tags" class="ia-chip ia-chip--muted ia-chip--mini">{{ tag }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="ia-vazio" *ngIf="resumo.totalConsultas > resumo.timeline.length">
+        Mostrando as {{ resumo.timeline.length }} consultas mais recentes de {{ resumo.totalConsultas }}.
+      </div>
+    </div>
+
+    <!-- ABA: Pontos de atenção -->
+    <div *ngIf="abaAtiva === 'recomendacoes'" class="ia-panel">
+      <div *ngFor="let rec of resumo.recomendacoes" class="ia-rec">
+        <div class="ia-rec__icone" [ngClass]="'ia-rec__icone--' + rec.prioridade">
+          <i class="fa-solid"
+             [class.fa-triangle-exclamation]="rec.prioridade === 'alta'"
+             [class.fa-circle-info]="rec.prioridade === 'media'"
+             [class.fa-circle-check]="rec.prioridade === 'baixa'"></i>
+        </div>
+        <div>
+          <div class="ia-rec__titulo">{{ rec.titulo }}</div>
+          <div class="ia-rec__desc">{{ rec.descricao }}</div>
+        </div>
+      </div>
+    </div>
+
+    <p class="ia-aviso"><i class="fa-solid fa-circle-info"></i> {{ aviso }}</p>
+  </ng-container>
+</div>
