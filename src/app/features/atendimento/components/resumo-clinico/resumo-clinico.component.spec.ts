@@ -1,43 +1,56 @@
 import { fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { AVISO_RESUMO, IALocalService } from 'src/app/features/atendimento/data-access/ia-local.service';
+import { IALocalService } from 'src/app/features/atendimento/data-access/ia-local.service';
+import { AVISO_RESUMO } from 'src/app/features/atendimento/models/resumo-clinico';
 import { ATRASO_ANALISE_MS, ResumoClinicoComponent } from './resumo-clinico.component';
 
 describe('ResumoClinicoComponent', () => {
   const historico: any[] = [{ tipoProntuario: 'MEDICO', consultaId: 1, dataFinalizado: '2026-11-03', queixaPrincipal: 'Dor' }];
-  let ia: IALocalService;
+  const resumoPronto = new IALocalService().analisarHistorico(historico);
   let componente: ResumoClinicoComponent;
+  let pedidos: number;
+
+  /** Faz o papel da aba: responde ao (gerar) entregando o resumo no @Input. */
+  function abaQueResponde(resposta: () => any = () => resumoPronto): void {
+    componente.gerar.subscribe(() => {
+      pedidos++;
+      componente.resumo = resposta();
+    });
+  }
 
   beforeEach(() => {
-    ia = new IALocalService();
-    componente = new ResumoClinicoComponent(ia);
+    componente = new ResumoClinicoComponent();
     componente.historico = historico;
-    componente.tipo = 'dentista';
+    pedidos = 0;
   });
 
   afterEach(() => componente.ngOnDestroy());
 
-  it('sem histórico, o resumo não está disponível e alternar não faz nada', () => {
+  it('sem histórico, não está disponível e alternar não pede nada', fakeAsync(() => {
+    abaQueResponde();
     componente.historico = [];
     componente.alternar();
+    tick(ATRASO_ANALISE_MS);
     expect(componente.disponivel).toBeFalse();
     expect(componente.exibindo).toBeFalse();
-    expect(componente.gerando).toBeFalse();
-  });
+    expect(pedidos).toBe(0);
+  }));
 
-  it('na primeira vez mostra "Analisando..." e depois o resumo do tipo pedido', fakeAsync(() => {
-    spyOn(ia, 'analisarHistorico').and.callThrough();
+  it('na primeira vez mostra "Analisando..." e só depois da pausa pede o resumo à aba', fakeAsync(() => {
+    abaQueResponde();
     componente.alternar();
     expect(componente.gerando).toBeTrue();
     expect(componente.rotuloBotao).toBe('Analisando...');
+    expect(pedidos).toBe(0);
 
     tick(ATRASO_ANALISE_MS);
-    expect(ia.analisarHistorico).toHaveBeenCalledOnceWith(historico, 'dentista');
-    expect(componente.resumo?.totalConsultas).toBe(1);
+    expect(pedidos).toBe(1);
+    expect(componente.gerando).toBeFalse();
+    expect(componente.resumo).toBe(resumoPronto);
     expect(componente.rotuloBotao).toBe('Ocultar resumo');
   }));
 
-  it('fechar e abrir de novo reaproveita o resumo já gerado', fakeAsync(() => {
-    spyOn(ia, 'analisarHistorico').and.callThrough();
+  it('fechar e abrir de novo reaproveita o resumo que a aba já entregou', fakeAsync(() => {
+    abaQueResponde();
     componente.alternar();
     tick(ATRASO_ANALISE_MS);
     componente.alternar();
@@ -45,53 +58,60 @@ describe('ResumoClinicoComponent', () => {
     expect(componente.rotuloBotao).toBe('Resumir com IA');
     componente.alternar();
     expect(componente.exibindo).toBeTrue();
-    expect(ia.analisarHistorico).toHaveBeenCalledTimes(1);
+    expect(pedidos).toBe(1);
   }));
 
-  it('regerar calcula de novo e volta para a visão geral', fakeAsync(() => {
-    spyOn(ia, 'analisarHistorico').and.callThrough();
+  it('regerar pede de novo e volta para a visão geral', fakeAsync(() => {
+    abaQueResponde();
     componente.alternar();
     tick(ATRASO_ANALISE_MS);
     componente.setAba('vitais');
     componente.regerar();
     tick(ATRASO_ANALISE_MS);
-    expect(ia.analisarHistorico).toHaveBeenCalledTimes(2);
+    expect(pedidos).toBe(2);
     expect(componente.abaAtiva).toBe('visao');
   }));
 
-  it('descartar apaga o resumo e fecha o painel', fakeAsync(() => {
+  it('cliques repetidos durante a análise não pedem duas vezes', fakeAsync(() => {
+    abaQueResponde();
+    componente.alternar();
+    componente.regerar();
+    tick(ATRASO_ANALISE_MS);
+    expect(pedidos).toBe(1);
+  }));
+
+  it('descartar fecha o painel', fakeAsync(() => {
+    abaQueResponde();
     componente.alternar();
     tick(ATRASO_ANALISE_MS);
     componente.descartar();
-    expect(componente.resumo).toBeNull();
     expect(componente.exibindo).toBeFalse();
   }));
 
-  it('descartar durante a análise cancela o cálculo pendente', fakeAsync(() => {
-    spyOn(ia, 'analisarHistorico').and.callThrough();
+  it('descartar durante a análise cancela o pedido pendente', fakeAsync(() => {
+    abaQueResponde();
     componente.alternar();
     componente.descartar();
     tick(ATRASO_ANALISE_MS);
-    expect(ia.analisarHistorico).not.toHaveBeenCalled();
+    expect(pedidos).toBe(0);
     expect(componente.gerando).toBeFalse();
   }));
 
-  it('falha no cálculo não deixa a tela presa em "Analisando..."', fakeAsync(() => {
-    spyOn(ia, 'analisarHistorico').and.throwError('quebrou');
-    spyOn(console, 'error');
+  it('se a aba não conseguir calcular, sai do "Analisando..." sem resumo', fakeAsync(() => {
+    abaQueResponde(() => null);
     componente.alternar();
     tick(ATRASO_ANALISE_MS);
     expect(componente.gerando).toBeFalse();
+    expect(componente.exibindo).toBeTrue();
     expect(componente.resumo).toBeNull();
   }));
 
   it('copiar leva o texto do resumo com o aviso', fakeAsync(() => {
     const escrever = spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.resolve());
-    componente.alternar();
-    tick(ATRASO_ANALISE_MS);
+    componente.resumo = resumoPronto;
     componente.copiarTexto();
     flushMicrotasks();
-    expect(escrever).toHaveBeenCalledOnceWith(`${componente.resumo!.textoResumo}\n\n${AVISO_RESUMO}`);
+    expect(escrever).toHaveBeenCalledOnceWith(`${resumoPronto.textoResumo}\n\n${AVISO_RESUMO}`);
     expect(componente.copia).toBe('ok');
     tick(2500);
     expect(componente.copia).toBeNull();
@@ -99,13 +119,18 @@ describe('ResumoClinicoComponent', () => {
 
   it('copiar sem permissão da área de transferência avisa o erro', fakeAsync(() => {
     spyOn(navigator.clipboard, 'writeText').and.callFake(() => Promise.reject(new Error('negado')));
-    componente.alternar();
-    tick(ATRASO_ANALISE_MS);
+    componente.resumo = resumoPronto;
     componente.copiarTexto();
     flushMicrotasks();
     expect(componente.copia).toBe('erro');
     tick(2500);
   }));
+
+  it('copiar sem resumo não faz nada', () => {
+    const escrever = spyOn(navigator.clipboard, 'writeText');
+    componente.copiarTexto();
+    expect(escrever).not.toHaveBeenCalled();
+  });
 
   it('larguraBarra limita a 100% e aceita total zero', () => {
     expect(componente.larguraBarra(3, 4)).toBe('75%');

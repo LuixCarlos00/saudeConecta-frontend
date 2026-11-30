@@ -15,7 +15,8 @@
 
   <div class="pep-section__body">
 
-    <app-resumo-clinico #resumoRef [historico]="historicoProntuarios" tipo="dentista"></app-resumo-clinico>
+    <app-resumo-clinico #resumoRef [historico]="historicoProntuarios" [resumo]="resumo"
+                        (gerar)="gerarResumo()"></app-resumo-clinico>
 
     <!-- Loading -->
     <div *ngIf="historicoLoading" style="padding: 32px; text-align: center; color: #64748b;">

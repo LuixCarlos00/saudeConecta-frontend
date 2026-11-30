@@ -1,10 +1,5 @@
-import { Component, Input, OnDestroy } from '@angular/core';
-import {
-  AVISO_RESUMO,
-  IALocalService,
-  ResumoClinico,
-  TipoResumo,
-} from 'src/app/features/atendimento/data-access/ia-local.service';
+import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
+import { AVISO_RESUMO, ResumoClinico } from 'src/app/features/atendimento/models/resumo-clinico';
 import { HistoricoCompletoPacienteResponse } from 'src/app/shared/models/historico-completo-paciente-response.interface';
 
 export type AbaResumo = 'visao' | 'vitais' | 'odonto' | 'timeline' | 'recomendacoes';
@@ -14,7 +9,10 @@ export const ATRASO_ANALISE_MS = 600;
 
 /**
  * Painel "Resumir com IA" do histórico do paciente, usado nas abas de histórico do médico e do dentista.
- * O botão que abre o painel fica no cabeçalho da aba e chama {@link alternar} pela referência do template.
+ *
+ * Só apresentação (regra components-nao-injeta-data-access): quem calcula o resumo é a aba, que recebe
+ * o evento {@link gerar} e devolve o resultado em {@link resumo}. O botão que abre o painel fica no
+ * cabeçalho da aba e chama {@link alternar} pela referência do template.
  */
 @Component({
   selector: 'app-resumo-clinico',
@@ -23,15 +21,17 @@ export const ATRASO_ANALISE_MS = 600;
 })
 export class ResumoClinicoComponent implements OnDestroy {
 
-  /** Registros do histórico já carregados pela aba. */
+  /** Registros do histórico já carregados pela aba (só para contar e saber se há o que resumir). */
   @Input() historico: HistoricoCompletoPacienteResponse[] = [];
 
-  /** Prontuário de onde o resumo foi pedido. */
-  @Input() tipo: TipoResumo = 'medico';
+  /** Resumo calculado pela aba; null enquanto não foi pedido ou se o cálculo falhou. */
+  @Input() resumo: ResumoClinico | null = null;
+
+  /** Pede à aba que calcule (ou recalcule) o resumo e o entregue em {@link resumo}. */
+  @Output() readonly gerar = new EventEmitter<void>();
 
   readonly aviso = AVISO_RESUMO;
 
-  resumo: ResumoClinico | null = null;
   gerando = false;
   exibindo = false;
   abaAtiva: AbaResumo = 'visao';
@@ -40,16 +40,13 @@ export class ResumoClinicoComponent implements OnDestroy {
   private timerAnalise?: ReturnType<typeof setTimeout>;
   private timerCopia?: ReturnType<typeof setTimeout>;
 
-  constructor(private readonly iaLocal: IALocalService) {}
-
   /**
-   * Descarta o resumo e fecha o painel. A aba chama ao recarregar o histórico (ex.: prontuário editado),
-   * fora da detecção de mudanças: reagir à troca do @Input mudaria o botão do cabeçalho, que é
-   * renderizado antes deste componente, no meio do ciclo (NG0100).
+   * Fecha o painel e cancela uma análise pendente. A aba chama ao recarregar o histórico (ex.: prontuário
+   * editado), fora da detecção de mudanças: reagir à troca do @Input mudaria o botão do cabeçalho, que é
+   * renderizado antes deste componente, no meio do ciclo (NG0100). A aba também zera o resumo dela.
    */
   descartar(): void {
     clearTimeout(this.timerAnalise);
-    this.resumo = null;
     this.gerando = false;
     this.exibindo = false;
   }
@@ -59,7 +56,7 @@ export class ResumoClinicoComponent implements OnDestroy {
     clearTimeout(this.timerCopia);
   }
 
-  /** Há registros para resumir? O botão do cabeçalho só aparece nesse caso. */
+  /** Há registros para resumir? */
   get disponivel(): boolean {
     return !!this.historico?.length;
   }
@@ -70,7 +67,7 @@ export class ResumoClinicoComponent implements OnDestroy {
     return this.exibindo ? 'Ocultar resumo' : 'Resumir com IA';
   }
 
-  /** Abre o painel (gerando o resumo na primeira vez) ou fecha. */
+  /** Abre o painel (pedindo o resumo na primeira vez) ou fecha. */
   alternar(): void {
     if (this.exibindo) {
       this.exibindo = false;
@@ -80,13 +77,12 @@ export class ResumoClinicoComponent implements OnDestroy {
       this.exibindo = true;
       return;
     }
-    this.gerar();
+    this.pedirResumo();
   }
 
-  /** Descarta o resumo atual e gera de novo. */
+  /** Pede o resumo de novo. */
   regerar(): void {
-    this.resumo = null;
-    this.gerar();
+    this.pedirResumo();
   }
 
   /**
@@ -120,18 +116,14 @@ export class ResumoClinicoComponent implements OnDestroy {
     return Math.min(100, Math.round((valor / Math.max(total, 1)) * 100)) + '%';
   }
 
-  private gerar(): void {
+  /** Mostra "Analisando..." e, depois da pausa, pede o cálculo à aba (que responde na mesma volta). */
+  private pedirResumo(): void {
     if (!this.disponivel || this.gerando) return;
     this.gerando = true;
     this.exibindo = true;
     this.abaAtiva = 'visao';
     this.timerAnalise = setTimeout(() => {
-      try {
-        this.resumo = this.iaLocal.analisarHistorico(this.historico, this.tipo);
-      } catch (erro) {
-        console.error('Falha ao gerar o resumo do histórico:', erro);
-        this.resumo = null;
-      }
+      this.gerar.emit();
       this.gerando = false;
     }, ATRASO_ANALISE_MS);
   }

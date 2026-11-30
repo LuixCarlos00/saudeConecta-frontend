@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { ConsultaApiService } from 'src/app/core/data-access/consulta-api.service';
+import { IALocalService } from 'src/app/features/atendimento/data-access/ia-local.service';
 import { EdicaoProntuarioService } from 'src/app/features/atendimento/data-access/edicao-prontuario.service';
 import { AbaHistoricoComponent } from './aba-historico.component';
 
@@ -49,5 +50,29 @@ describe('AbaHistoricoComponent - edição de registro', () => {
     edicao.ehDonoDoProntuario.and.returnValue(true);
     expect(aba.ehDonoDoProntuario({ ...registro, profissionalUsuarioId: 8 })).toBeTrue();
     expect(edicao.ehDonoDoProntuario).toHaveBeenCalledWith(8);
+  });
+
+  describe('resumo do histórico', () => {
+    it('calcula o resumo do tipo DENTISTA com o histórico carregado', () => {
+      const ia = TestBed.inject(IALocalService);
+      spyOn(ia, 'analisarHistorico').and.callThrough();
+      aba.gerarResumo();
+      expect(ia.analisarHistorico).toHaveBeenCalledOnceWith([registro], 'dentista');
+      expect(aba.resumo?.totalConsultas).toBe(1);
+    });
+
+    it('falha no cálculo deixa o resumo vazio, sem quebrar a tela', () => {
+      spyOn(TestBed.inject(IALocalService), 'analisarHistorico').and.throwError('quebrou');
+      spyOn(console, 'error');
+      aba.gerarResumo();
+      expect(aba.resumo).toBeNull();
+    });
+
+    it('recarregar o histórico depois de editar descarta o resumo antigo', () => {
+      aba.gerarResumo();
+      edicao.editar.and.returnValue(of(true));
+      aba.editarRegistro(registro);
+      expect(aba.resumo).toBeNull();
+    });
   });
 });

@@ -3,6 +3,8 @@ import { Subject, takeUntil } from 'rxjs';
 import { ConsultaApiService } from 'src/app/core/data-access/consulta-api.service';
 import { TipoProntuario } from 'src/app/features/atendimento/data-access/consulta-edicao';
 import { EdicaoProntuarioService } from 'src/app/features/atendimento/data-access/edicao-prontuario.service';
+import { IALocalService } from 'src/app/features/atendimento/data-access/ia-local.service';
+import { ResumoClinico } from 'src/app/features/atendimento/models/resumo-clinico';
 import { ResumoClinicoComponent } from 'src/app/features/atendimento/components/resumo-clinico/resumo-clinico.component';
 import { HistoricoCompletoPacienteResponse } from 'src/app/shared/models/historico-completo-paciente-response.interface';
 
@@ -26,11 +28,15 @@ export class AbaHistoricoMedicoComponent implements OnInit, OnDestroy {
   /** Painel do resumo rápido: descartado a cada recarga do histórico. */
   @ViewChild('resumoRef') private resumoPainel?: ResumoClinicoComponent;
 
+  /** Resumo calculado sob demanda (botão "Resumir com IA"); null até ser pedido. */
+  resumo: ResumoClinico | null = null;
+
   private readonly destroy$ = new Subject<void>();
 
   constructor(
     private consultaApi: ConsultaApiService,
-    private edicaoProntuario: EdicaoProntuarioService
+    private edicaoProntuario: EdicaoProntuarioService,
+    private iaLocal: IALocalService
   ) {}
 
   ngOnInit(): void {
@@ -49,6 +55,7 @@ export class AbaHistoricoMedicoComponent implements OnInit, OnDestroy {
 
     this.historicoLoading = true;
     this.resumoPainel?.descartar();
+    this.resumo = null;
 
     this.consultaApi.BuscandoHistoricoDeConsultasDoPaciente(pacienteId)
       .pipe(takeUntil(this.destroy$))
@@ -95,5 +102,15 @@ export class AbaHistoricoMedicoComponent implements OnInit, OnDestroy {
         this.carregarHistorico(pacienteId);
       }
     });
+  }
+
+  /** Calcula o resumo do histórico quando o painel pede (o componente só exibe). */
+  gerarResumo(): void {
+    try {
+      this.resumo = this.iaLocal.analisarHistorico(this.historicoProntuarios, 'medico');
+    } catch (erro) {
+      console.error('Falha ao gerar o resumo do histórico:', erro);
+      this.resumo = null;
+    }
   }
 }
