@@ -1,11 +1,11 @@
-import { HTTP_INTERCEPTORS, HttpClient } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, HttpClient, HttpContext } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import Swal from 'sweetalert2';
 import { AuthService } from '../../auth/auth.service';
-import { ErrorInterceptor } from './error.interceptor';
+import { ErrorInterceptor, SEM_AVISO_403 } from './error.interceptor';
 
 describe('ErrorInterceptor (401)', () => {
   let http: HttpClient;
@@ -121,6 +121,16 @@ describe('ErrorInterceptor (403 plano suspenso)', () => {
     expect(Swal.fire).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/minha-assinatura']);
     expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('chamada marcada SEM_AVISO_403 (checagem de fundo): sem aviso, sem redirecionar, erro chega ao chamador', () => {
+    papel = '[ROLE_ADMIN]';
+    let recebeu = false;
+    http.get('/api/fundo', { context: new HttpContext().set(SEM_AVISO_403, true) }).subscribe({ error: () => recebeu = true });
+    ctrl.expectOne('/api/fundo').flush({ code: 'PLANO_SEM_ACESSO', message: MSG }, { status: 403, statusText: 'Forbidden' });
+    expect(Swal.fire).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(recebeu).toBeTrue();
   });
 
   it('não repete o aviso em vários 403 seguidos', () => {

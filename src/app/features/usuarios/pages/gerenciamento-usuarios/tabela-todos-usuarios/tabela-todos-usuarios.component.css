@@ -454,3 +454,16 @@ body.theme-dark-blue .email-text {
   font-weight: 500;
   margin-top: 2px;
 }
+
+/* Selo do dono da conta: explica por que senha, bloqueio e exclusão não aparecem para outro gestor */
+.dono-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #e8f0fe;
+  color: #1a56db;
+  vertical-align: middle;
+}

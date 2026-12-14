@@ -19,7 +19,7 @@ import {
   textoBrValidator,
 } from 'src/app/shared/validators/form-validators';
 import { PlanoAssinatura } from 'src/app/shared/models/PlanoAssinatura';
-import { CARGO_PADRAO_DONO, CARGOS_ADMIN_OPCOES } from 'src/app/shared/constants/cargos-admin.constant';
+import { CARGO_ADMIN } from 'src/app/shared/constants/cargos-admin.constant';
 import { PlanoDescricaoParserService } from 'src/app/shared/utils/plano-descricao-parser.service';
 
 /**
@@ -80,7 +80,6 @@ export class CadastroSaasComponent implements OnInit {
       nome:         ['', [Validators.required, nomeCompletoValidator(), antiInjectionValidator()]],
       cpf:          ['', [Validators.required, cpfValidator()]],
       email:        ['', [Validators.required, emailValidator()]],
-      cargo:        [CARGO_PADRAO_DONO, Validators.required],
 
       nomeClinica:  ['', [Validators.required, textoBrValidator(3, 100), antiInjectionValidator()]],
       razaoSocial:  ['', [Validators.required, textoBrValidator(3, 150), antiInjectionValidator()]],
@@ -105,8 +104,8 @@ export class CadastroSaasComponent implements OnInit {
   }
 
   /** Etapas visíveis: a de organização só existe para pessoa jurídica. */
-  /** Cargos aceitos pelo back (lista única com as outras telas). */
-  readonly cargos = CARGOS_ADMIN_OPCOES;
+  /** Perfil de acesso do administrador; o mesmo que ele escolhe na tela de login. */
+  readonly perfilAdmin = CARGO_ADMIN;
 
   get etapas(): string[] {
     const base = ['Tipo', 'Administrador', 'Organização', 'Endereço', 'Plano', 'Confirmação'];
@@ -238,7 +237,7 @@ export class CadastroSaasComponent implements OnInit {
   private camposDaEtapa(etapa: string): string[] {
     switch (etapa) {
       case 'Tipo':          return ['tipoPessoa'];
-      case 'Administrador': return ['nome', 'cpf', 'cargo', 'email'];
+      case 'Administrador': return ['nome', 'cpf', 'email'];
       case 'Organização':   return this.camposJuridica;
       case 'Endereço':      return ['cep', 'uf', 'municipio', 'bairro', 'rua', 'numero'];
       case 'Plano':         return ['planoId'];

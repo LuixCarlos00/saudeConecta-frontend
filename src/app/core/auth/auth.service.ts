@@ -22,6 +22,8 @@ export interface DecodedToken {
   perfil?: string;
   tipoProfissional?: string;
   nome?: string;
+  /** Atende pacientes: clínico, ou gestor com atendimento liberado pelo dono da conta. */
+  atende?: boolean;
   /** true no primeiro acesso: o back só aceita a troca da própria senha até ela ser feita. */
   deveTrocarSenha?: boolean;
 }
@@ -353,6 +355,37 @@ export class AuthService implements OnDestroy {
    */
   isClinico(): boolean {
     return this.hasProfile('CLINICO');
+  }
+
+  /**
+   * Indica se o usuário logado atende pacientes (agenda própria, iniciar consulta, prontuário).
+   * Clínico sempre atende; o gestor só quando o dono da conta liberou o atendimento dele em
+   * Configurações. Para o gestor o valor vem do back na carga do app e logo depois de liberar ou
+   * desligar (AtendimentoProprioService), então muda sem precisar sair e entrar.
+   *
+   * @returns true para clínico ou gestor que também atende
+   */
+  atendeComoClinico(): boolean {
+    return this.isClinico() || this.getCurrentUser()?.atende === true;
+  }
+
+  /**
+   * Atualiza no usuário logado se ele atende e o tipo (MEDICO/DENTISTA), sem trocar o token.
+   * Menu, agenda e botão "Iniciar" leem o usuário logado e mudam na hora.
+   *
+   * @param atende           se o gestor tem atendimento liberado
+   * @param tipoProfissional MEDICO, DENTISTA ou nulo
+   */
+  aplicarAtendimento(atende: boolean, tipoProfissional: string | null): void {
+    const usuario = this.currentUserSubject.getValue();
+    if (!usuario) {
+      return;
+    }
+    const tipo = tipoProfissional ?? undefined;
+    if (usuario.atende === atende && usuario.tipoProfissional === tipo) {
+      return;
+    }
+    this.currentUserSubject.next({ ...usuario, atende, tipoProfissional: tipo });
   }
 
   /**

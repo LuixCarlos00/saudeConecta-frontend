@@ -95,7 +95,6 @@ export interface CadastroSaasRequest {
   tipoPessoa: string;
   nome: string;
   cpf: string;
-  cargo?: string;
   email: string;
   nomeClinica?: string;
   razaoSocial?: string;

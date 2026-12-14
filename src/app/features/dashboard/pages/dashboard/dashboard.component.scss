@@ -300,3 +300,37 @@
   }
 }
 
+
+/* Gestor que também atende: bloco com os números das consultas dele */
+.meus-atendimentos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.meus-atendimentos__cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+.meus-atendimentos__link {
+  background: none;
+  border: none;
+  padding: 0.25rem 0;
+  color: var(--primary-color, #0066cc);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}

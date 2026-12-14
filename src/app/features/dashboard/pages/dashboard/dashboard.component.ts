@@ -3,9 +3,9 @@ import { DashboardApiService } from 'src/app/core/data-access/dashboard-api.serv
 import { ConfiguracaoCardService } from 'src/app/core/data-access/configuracao-card.service';
 import { ControleAcessoApiService } from 'src/app/core/data-access/controle-acesso-api.service';
 import { AssinaturaApiService } from 'src/app/core/data-access/assinatura-api.service';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { ConsultaApiService } from 'src/app/core/data-access/consulta-api.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { ConfiguracaoGraficoDashboardService } from 'src/app/core/data-access/configuracao-grafico-dashboard.service';
@@ -18,7 +18,7 @@ import { calcularDataSuspensao } from 'src/app/shared/constants/regua-cobranca.c
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   today = new Date();
   /** true quando o usuário logado é SUPER_ADMIN: mostra o painel da plataforma em vez do da clínica. */
   superAdmin = false;
@@ -32,6 +32,11 @@ export class DashboardComponent implements OnInit {
   canceladosSemana: number = 0;
   confirmadosSemana: number = 0;
   carregandoEstatisticas: boolean = true;
+
+  /** Gestor que também atende: números das consultas dele (nulo quando não atende). */
+  meusAtendimentos: { consultasHoje: number; consultasAtendidas: number; consultasAguardando: number; consultasSemana: number } | null = null;
+  private atendimentoSubscription?: Subscription;
+  private meusAtendimentosCarregadosPara: number | null = null;
 
   // Configurações de Gráficos
   configuracoes: ConfiguracaoGraficoDashboard[] = [];
@@ -80,8 +85,47 @@ export class DashboardComponent implements OnInit {
     this.verificarStatusAssinatura();
   }
 
+  ngOnDestroy(): void {
+    this.atendimentoSubscription?.unsubscribe();
+  }
+
+  /** Leva à agenda já filtrada nas consultas do próprio gestor. */
+  abrirMinhaAgenda(): void {
+    this.router.navigate(['agenda-calendario'], { queryParams: { minha: 1 } });
+  }
+
+  /**
+   * Gestor que também atende: mostra os números das consultas dele junto do painel da clínica.
+   * Acompanha o usuário logado porque a liberação chega depois da carga (vem do back, não do token).
+   */
+  private acompanharMeusAtendimentos(): void {
+    this.atendimentoSubscription = this.authService.currentUser$.subscribe(usuario => {
+      const atende = !!usuario && usuario.perfil === 'GESTOR' && usuario.atende === true;
+      if (!atende) {
+        this.meusAtendimentos = null;
+        this.meusAtendimentosCarregadosPara = null;
+        return;
+      }
+      if (this.meusAtendimentosCarregadosPara === usuario!.id) {
+        return;
+      }
+      this.meusAtendimentosCarregadosPara = usuario!.id;
+      this.dashboardApiService.getEstatisticasDashboardProfissional(Number(usuario!.id)).subscribe({
+        next: r => this.meusAtendimentos = {
+          consultasHoje: r.consultasHoje,
+          consultasAtendidas: r.consultasAtendidas,
+          consultasAguardando: r.consultasAguardando,
+          consultasSemana: r.consultasSemana,
+        },
+        // Sem os números o painel da clínica continua; o bloco só não aparece
+        error: () => this.meusAtendimentos = null,
+      });
+    });
+  }
+
   /** Carrega os dados do painel; só roda com a assinatura em dia (SUSPENSA devolve 403 em todas). */
   private carregarPainel(): void {
+    this.acompanharMeusAtendimentos();
     this.carregarConfiguracoesGraficos();
     this.carregarConfiguracoesCards();
     this.carregarEstatisticas();

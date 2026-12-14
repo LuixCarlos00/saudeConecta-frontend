@@ -1,7 +1,9 @@
 import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap } from '@angular/router';
+import { AtendimentoProprioService } from 'src/app/core/auth/atendimento-proprio.service';
 import { environment } from 'src/environments/environment';
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { IMPORTS_TESTE_PADRAO, PROVIDERS_TESTE_PADRAO, SCHEMAS_TESTE_PADRAO } from 'src/app/testing/configuracao-teste';
@@ -300,5 +302,99 @@ describe('AgendaCalendarioComponent: tela', () => {
       expect(el.querySelector('app-agenda-visao-mes')).toBeNull();
       expect(el.querySelector('app-agenda-drawer')).not.toBeNull();
     });
+  });
+});
+
+/** Gestor que também atende: atalho "Minha agenda" (botão, menu e painel via ?minha=1). */
+describe('AgendaCalendarioComponent: Minha agenda do gestor', () => {
+  let component: AgendaCalendarioComponent;
+  let fixture: ComponentFixture<AgendaCalendarioComponent>;
+  let params$: BehaviorSubject<ParamMap>;
+  let meuId$: BehaviorSubject<number | null>;
+
+  const consulta = (id: number, profissionalId: number): any => ({
+    id, dataHora: '2026-11-06T10:00:00', status: 'CONFIRMADA', profissionalId, profissionalNome: `Prof ${profissionalId}`,
+    especialidadeNome: 'Clínica', pacienteNome: 'Maria',
+  });
+
+  function montar(minha: boolean): void {
+    params$ = new BehaviorSubject<ParamMap>(convertToParamMap(minha ? { minha: '1' } : {}));
+    meuId$ = new BehaviorSubject<number | null>(null);
+    TestBed.configureTestingModule({
+      declarations: [AgendaCalendarioComponent],
+      imports: IMPORTS_TESTE_PADRAO,
+      providers: [
+        ...PROVIDERS_TESTE_PADRAO,
+        { provide: ActivatedRoute, useValue: { queryParamMap: params$.asObservable(), snapshot: {} } },
+        { provide: AtendimentoProprioService, useValue: { meuProfissionalId$: meuId$.asObservable() } },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser$: of(null), getCurrentUser: () => null, getUserRole: () => 'ROLE_ADMIN',
+            isSuperAdmin: () => false, isOrgAdmin: () => true, isProfissional: () => true,
+            isRecepcionista: () => false, getOrganizacaoId: () => 1,
+          },
+        },
+      ],
+      schemas: SCHEMAS_TESTE_PADRAO,
+    });
+    fixture = TestBed.createComponent(AgendaCalendarioComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.todasConsultas = [consulta(1, 7), consulta(2, 8)];
+  }
+
+  it('sem atendimento liberado: o botão não aparece e o filtro fica em todos', () => {
+    montar(false);
+    fixture.detectChanges();
+    expect(component.meuProfissionalId).toBeNull();
+    expect(fixture.nativeElement.querySelector('.btn-minha-agenda')).toBeNull();
+  });
+
+  it('botão alterna entre só as minhas consultas e a clínica toda', () => {
+    montar(false);
+    meuId$.next(7);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.btn-minha-agenda')).not.toBeNull();
+
+    component.alternarMinhaAgenda();
+    expect(component.soMinhaAgenda).toBeTrue();
+    expect(component.consultasFiltradas.map(c => c.id)).toEqual([1]);
+
+    component.alternarMinhaAgenda();
+    expect(component.soMinhaAgenda).toBeFalse();
+    expect(component.consultasFiltradas.length).toBe(2);
+  });
+
+  it('?minha=1 antes do id chegar: filtra assim que o id do profissional chega', () => {
+    montar(true);
+    expect(component.soMinhaAgenda).toBeFalse();
+    meuId$.next(7);
+    expect(component.soMinhaAgenda).toBeTrue();
+    expect(component.consultasFiltradas.map(c => c.id)).toEqual([1]);
+  });
+
+  it('com a tela aberta: ir de "Minha agenda" para "Agenda Calendário" volta para a clínica toda', () => {
+    montar(false);
+    meuId$.next(7);
+    params$.next(convertToParamMap({ minha: '1' }));
+    expect(component.soMinhaAgenda).toBeTrue();
+    params$.next(convertToParamMap({}));
+    expect(component.soMinhaAgenda).toBeFalse();
+    expect(component.filtroProfissional).toBe('');
+  });
+
+  it('gestor sem consultas no período: o select ganha a opção "Eu"', () => {
+    montar(false);
+    meuId$.next(9);
+    (component as any).extrairProfissionais();
+    expect(component.profissionaisDisponiveis.some((p: any) => p.id === 9 && p.nome === 'Eu')).toBeTrue();
+  });
+
+  it('limpar filtros também sai de "Minha agenda"', () => {
+    montar(true);
+    meuId$.next(7);
+    component.limparFiltros();
+    expect(component.soMinhaAgenda).toBeFalse();
   });
 });

@@ -181,9 +181,9 @@
       <p class="drw-section-label">Ações rápidas</p>
       <div class="drw-acoes-grid">
 
-        <!-- Iniciar Consulta — CONFIRMADA e apenas para médicos e dentistas -->
+        <!-- Iniciar Consulta — CONFIRMADA, para quem atende (clínico, ou gestor na própria consulta) -->
         <button class="drw-acao-btn drw-acao-btn--success"
-                *ngIf="consulta.status === 'CONFIRMADA' && usuarioLogado.perfil === 'CLINICO' "
+                *ngIf="podeIniciar(consulta)"
                 (click)="iniciarConsultaDrawer()"
                 [attr.title]="temRascunho(consulta) ? 'Retomar atendimento' : 'Iniciar Consulta'">
           <i class="fa-solid" [ngClass]="temRascunho(consulta) ? 'fa-rotate-right' : 'fa-stethoscope'"></i>

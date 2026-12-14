@@ -532,3 +532,10 @@
 .modal-footer .btn {
   flex: 1;
 }
+/* Aviso sob o e-mail do dono da conta aberto por outro gestor */
+.hint-text {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #6b7280;
+}

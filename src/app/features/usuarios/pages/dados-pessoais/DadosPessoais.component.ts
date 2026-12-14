@@ -1,4 +1,4 @@
-import { CARGOS_ADMIN_OPCOES, cargoDaLista } from 'src/app/shared/constants/cargos-admin.constant';
+import { CARGO_ADMIN } from 'src/app/shared/constants/cargos-admin.constant';
 import { AdministradorApiService } from 'src/app/core/data-access/administrador-api.service';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -71,7 +71,8 @@ export class DadosPessoaisComponent implements OnInit, OnDestroy {
     { value: 'UPA', label: 'UPA' }
   ];
 
-  readonly cargos = CARGOS_ADMIN_OPCOES;
+  /** Cargo do administrador: fixo em "Gestor" (o mesmo perfil do login), não é editável. */
+  readonly cargoAdmin = CARGO_ADMIN;
 
   ufs = ufOptions;
 
@@ -109,7 +110,6 @@ export class DadosPessoaisComponent implements OnInit, OnDestroy {
       instituicao: ['', formacaoValidator()],
       status: [''],
       tipoProfissional: [''],
-      cargo: [''],
     });
 
     this.organizacaoForm = this.fb.group({
@@ -231,7 +231,6 @@ export class DadosPessoaisComponent implements OnInit, OnDestroy {
     if (this.isAdmin) {
       this.dadosPessoaisForm = this.fb.group({
         nome: ['', [Validators.required, nomeCompletoValidator(), antiInjectionValidator()]],
-        cargo: [''],
         email: ['', [Validators.required, emailValidator()]],
       });
     } else if (this.isSecretaria) {
@@ -277,7 +276,6 @@ export class DadosPessoaisComponent implements OnInit, OnDestroy {
     this.IdRegistro = admin.id;
     this.dadosPessoaisForm.patchValue({
       nome: admin.nome,
-      cargo: cargoDaLista(admin.cargo),
       email: admin.email,
     });
   }
@@ -336,8 +334,6 @@ export class DadosPessoaisComponent implements OnInit, OnDestroy {
     return {
       nome: formValues.nome,
       email: formValues.email,
-      // Vazio vai como null: o back ignora e mantém o cargo atual (string vazia seria recusada)
-      cargo: formValues.cargo || null,
       nomeClinica: orgValues.nomeClinica,
       razaoSocial: orgValues.razaoSocial,
       tipoClinica: orgValues.tipoClinica,

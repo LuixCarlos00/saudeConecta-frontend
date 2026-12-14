@@ -41,6 +41,46 @@
        ================================================================ -->
   <div class="dashboard-grid" *ngIf="ControleAcessoService.isDashboardAdministrativo()">
 
+    <!-- Gestor que também atende: os números das consultas dele, como o painel do clínico -->
+    <section class="meus-atendimentos" *ngIf="meusAtendimentos" aria-label="Meus atendimentos">
+      <header class="meus-atendimentos__cabecalho">
+        <h3><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Meus atendimentos</h3>
+        <button type="button" class="meus-atendimentos__link" (click)="abrirMinhaAgenda()">
+          Abrir minha agenda <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </button>
+      </header>
+      <div class="indicadores">
+        <article class="indicador">
+          <span class="indicador__icone" aria-hidden="true"><i class="fa-solid fa-calendar-check"></i></span>
+          <div class="indicador__texto">
+            <span class="indicador__valor">{{ meusAtendimentos.consultasHoje }}</span>
+            <span class="indicador__rotulo">Minhas consultas hoje</span>
+          </div>
+        </article>
+        <article class="indicador">
+          <span class="indicador__icone" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+          <div class="indicador__texto">
+            <span class="indicador__valor">{{ meusAtendimentos.consultasAtendidas }}</span>
+            <span class="indicador__rotulo">Finalizadas</span>
+          </div>
+        </article>
+        <article class="indicador">
+          <span class="indicador__icone" aria-hidden="true"><i class="fa-solid fa-clock"></i></span>
+          <div class="indicador__texto">
+            <span class="indicador__valor">{{ meusAtendimentos.consultasAguardando }}</span>
+            <span class="indicador__rotulo">Aguardando</span>
+          </div>
+        </article>
+        <article class="indicador">
+          <span class="indicador__icone" aria-hidden="true"><i class="fa-solid fa-calendar-week"></i></span>
+          <div class="indicador__texto">
+            <span class="indicador__valor">{{ meusAtendimentos.consultasSemana }}</span>
+            <span class="indicador__rotulo">Minhas na semana</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <!-- Indicadores: todos visíveis numa grade (antes era um carrossel paginado) -->
     <section class="indicadores" *ngIf="cardsVisiveis.length > 0" aria-label="Indicadores">
       <article class="indicador" *ngFor="let card of cardsVisiveis">

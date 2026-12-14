@@ -73,3 +73,56 @@ describe('AuthService - primeiro acesso (troca de senha obrigatória)', () => {
     expect(criarServico().deveTrocarSenha()).toBeTrue();
   });
 });
+
+describe('AuthService - gestor que também atende', () => {
+  function tokenCom(payload: object): string {
+    const base64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '');
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    return `${base64({ alg: 'HS256' })}.${base64({ id: 1, sub: 'x', aud: '[ROLE_ADMIN, ROLE_PROFISSIONAL]', exp, ...payload })}.assinatura`;
+  }
+
+  function criarServico(): AuthService {
+    TestBed.configureTestingModule({ imports: [HttpClientTestingModule, RouterTestingModule] });
+    return TestBed.inject(AuthService);
+  }
+
+  afterEach(() => localStorage.removeItem('authToken'));
+
+  it('clínico sempre atende', () => {
+    const service = criarServico();
+    service.handleLoginSuccess(tokenCom({ perfil: 'CLINICO' }));
+    expect(service.atendeComoClinico()).toBeTrue();
+  });
+
+  it('gestor atende só com a claim atende=true', () => {
+    const service = criarServico();
+    service.handleLoginSuccess(tokenCom({ perfil: 'GESTOR', atende: true, tipoProfissional: 'MEDICO' }));
+    expect(service.atendeComoClinico()).toBeTrue();
+    service.handleLoginSuccess(tokenCom({ perfil: 'GESTOR', atende: false }));
+    expect(service.atendeComoClinico()).toBeFalse();
+  });
+
+  it('liberação aplicada sem novo login: passa a atender, com o tipo, e volta ao desligar', () => {
+    const service = criarServico();
+    service.handleLoginSuccess(tokenCom({ perfil: 'GESTOR' }));
+    let emissoes = 0;
+    service.currentUser$.subscribe(() => emissoes++);
+
+    service.aplicarAtendimento(true, 'DENTISTA');
+    expect(service.atendeComoClinico()).toBeTrue();
+    expect(service.getTipoProfissional()).toBe('DENTISTA');
+
+    service.aplicarAtendimento(true, 'DENTISTA');
+    expect(emissoes).toBe(2);
+
+    service.aplicarAtendimento(false, null);
+    expect(service.atendeComoClinico()).toBeFalse();
+    expect(service.getTipoProfissional()).toBe('');
+  });
+
+  it('token antigo de gestor, sem a claim, não atende', () => {
+    const service = criarServico();
+    service.handleLoginSuccess(tokenCom({ perfil: 'GESTOR' }));
+    expect(service.atendeComoClinico()).toBeFalse();
+  });
+});

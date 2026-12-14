@@ -13,6 +13,7 @@ import {
 import { ProcedimentoPadraoApiService } from 'src/app/core/data-access/procedimento-padrao-api.service';
 import { UsuarioApiService } from 'src/app/core/data-access/usuario-api.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { AtendimentoProprioService } from 'src/app/core/auth/atendimento-proprio.service';
 import { Subscription } from 'rxjs';
 import { NotificacaoService } from 'src/app/core/notificacao/notificacao.service';
 
@@ -44,6 +45,7 @@ export class ConfiguracoesSistemaComponent implements OnInit, OnDestroy {
   termoPesquisa = '';
 
   private themeSubscription?: Subscription;
+  private atendimentoSubscription?: Subscription;
 
   constructor(
     private notificacao: NotificacaoService,
@@ -52,7 +54,8 @@ export class ConfiguracoesSistemaComponent implements OnInit, OnDestroy {
     private configuracaoCardService: ConfiguracaoCardService,
     private procedimentoPadraoService: ProcedimentoPadraoApiService,
     private usuarioApiService: UsuarioApiService,
-    private authService: AuthService
+    private authService: AuthService,
+    private atendimentoProprio: AtendimentoProprioService
   ) {
     this.availableThemes = this.themeService.availableThemes;
   }
@@ -68,11 +71,12 @@ export class ConfiguracoesSistemaComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.themeSubscription?.unsubscribe();
+    this.atendimentoSubscription?.unsubscribe();
   }
 
   selectTheme(themeId: ThemeType): void { this.themeService.setTheme(themeId); }
   isThemeSelected(themeId: ThemeType): boolean { return this.currentTheme === themeId; }
-  setActiveTab(tab: 'temas' | 'graficos' | 'cards' | 'planejamentos'): void { this.activeTab = tab; }
+  setActiveTab(tab: 'temas' | 'graficos' | 'cards' | 'planejamentos' | 'atendimento'): void { this.activeTab = tab; }
 
   carregarConfiguracoes(): void {
     this.loading = true;
@@ -301,8 +305,26 @@ export class ConfiguracoesSistemaComponent implements OnInit, OnDestroy {
 
   // ── Planejamentos (Procedimentos Padrão) ──────────────────────────────────
 
+  /** Aba "Atendimento" (gestor que também atende): visível para os gestores da clínica. */
+  get podeVerAbaAtendimento(): boolean {
+    return this.authService.isOrgAdmin();
+  }
+
   private verificarProfissional(): void {
-    // Verifica se o usuário tem perfil CLINICO usando o AuthService
+    // Gestor que também atende: o perfil completo dele traz só o cadastro de admin, então o id
+    // do profissional vem da aba Atendimento
+    if (this.authService.getCurrentUser()?.perfil === 'GESTOR') {
+      // Acompanha a liberação: a aba Planejamentos aparece assim que o dono liberar o atendimento
+      this.atendimentoSubscription = this.atendimentoProprio.meuProfissionalId$.subscribe(id => {
+        this.profissionalId = id;
+        this.isProfissional = id != null;
+        // Desligou o próprio atendimento com a aba aberta: a aba some, o conteúdo também
+        if (id == null && this.activeTab === 'planejamentos') {
+          this.activeTab = 'graficos';
+        }
+      });
+      return;
+    }
     if (!this.authService.isClinico()) {
       this.isProfissional = false;
       return;

@@ -9,6 +9,7 @@ import {
   gerarDiasSemana,
   gerarHorasDia,
   horarioLocal,
+  podeIniciarConsulta,
   inicioDaSemana,
   legendaDoTipo,
   podeEditarConsultaPorPerfil,
@@ -233,6 +234,33 @@ describe('agenda-calendario.calculos', () => {
       expect(temRascunho(rascunhos, { id: 1 } as any)).toBeFalse();
       expect(temRascunho(rascunhos, null)).toBeFalse();
       expect(temRascunho(rascunhos, undefined)).toBeFalse();
+    });
+  });
+
+  describe('podeIniciarConsulta', () => {
+    const clinico = { id: 5, perfil: 'CLINICO' };
+    const gestorQueAtende = { id: 7, perfil: 'GESTOR', atende: true };
+    const gestor = { id: 7, perfil: 'GESTOR', atende: false };
+
+    it('só consulta confirmada', () => {
+      expect(podeIniciarConsulta('AGENDADA', clinico, 5)).toBeFalse();
+      expect(podeIniciarConsulta('REALIZADA', gestorQueAtende, 7)).toBeFalse();
+    });
+
+    it('clínico inicia as consultas que vê', () => {
+      expect(podeIniciarConsulta('CONFIRMADA', clinico, undefined)).toBeTrue();
+    });
+
+    it('gestor que atende inicia só as consultas marcadas com ele', () => {
+      expect(podeIniciarConsulta('CONFIRMADA', gestorQueAtende, 7)).toBeTrue();
+      expect(podeIniciarConsulta('CONFIRMADA', gestorQueAtende, 9)).toBeFalse();
+      expect(podeIniciarConsulta('CONFIRMADA', gestorQueAtende, null)).toBeFalse();
+    });
+
+    it('gestor sem atendimento liberado e assistente não iniciam', () => {
+      expect(podeIniciarConsulta('CONFIRMADA', gestor, 7)).toBeFalse();
+      expect(podeIniciarConsulta('CONFIRMADA', { id: 3, perfil: 'ASSISTENTE' }, 3)).toBeFalse();
+      expect(podeIniciarConsulta('CONFIRMADA', null, 3)).toBeFalse();
     });
   });
 });

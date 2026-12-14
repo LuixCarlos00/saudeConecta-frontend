@@ -1,4 +1,3 @@
-import { CARGOS_ADMIN_OPCOES } from 'src/app/shared/constants/cargos-admin.constant';
 import { Component, OnInit, OnDestroy, Optional, ViewChild, ElementRef } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { CepApiService } from 'src/app/core/data-access/cep-api.service';
@@ -55,8 +54,6 @@ export class CadastroAdminOrgComponent implements OnInit, OnDestroy {
     { value: 'UPA', label: 'UPA' },
   ];
 
-  readonly cargos = CARGOS_ADMIN_OPCOES;
-
   readonly ufs = [
     'AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG',
     'PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'
@@ -80,7 +77,6 @@ export class CadastroAdminOrgComponent implements OnInit, OnDestroy {
       tipoPessoa:   ['JURIDICA', Validators.required],
       nome:         ['', [Validators.required, nomeCompletoValidator(), antiInjectionValidator()]],
       cpf:          ['', [Validators.required, cpfValidator()]],
-      cargo:        ['', Validators.required],
       email:        ['', [Validators.required, emailValidator()]],
 
       nomeClinica:  ['', [Validators.required, textoBrValidator(3, 100), antiInjectionValidator()]],

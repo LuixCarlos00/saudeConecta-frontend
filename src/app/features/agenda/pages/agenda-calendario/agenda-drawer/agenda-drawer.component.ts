@@ -19,6 +19,7 @@ import {
   etapaConcluida,
   horarioLocal,
   podeEditarConsultaPorPerfil,
+  podeIniciarConsulta,
   temRascunho,
 } from '../agenda-calendario.calculos';
 
@@ -89,6 +90,11 @@ export class AgendaDrawerComponent implements OnDestroy {
 
   podeVerTodosProfissionais(): boolean {
     return this.controleAcesso.isAdmin() || this.controleAcesso.isRecepcionista();
+  }
+
+  /** Botão "Iniciar / Retomar atendimento": clínico, ou gestor que atende na própria consulta. */
+  podeIniciar(consulta: Consultav2): boolean {
+    return podeIniciarConsulta(consulta.status, this.usuarioLogado, consulta.profissionalUsuarioId);
   }
 
   /**

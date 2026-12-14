@@ -13,7 +13,7 @@
         </span>
         <span class="specialty-badge" *ngIf="isAdmin">
           <i class="fa fa-briefcase"></i>
-          {{ dadosPessoaisForm.get('cargo')?.value || 'Administrador' }}
+          {{ cargoAdmin }}
         </span>
         <span class="specialty-badge" *ngIf="isSecretaria">
           <i class="fa fa-user-pen"></i>
@@ -80,16 +80,6 @@
                   *ngIf="dadosPessoaisForm.get('nome')?.touched && dadosPessoaisForm.get('nome')?.invalid">
                   {{ getCampoErro('nome') }}
                 </span>
-              </div>
-
-              <div class="form-group">
-                <label for="cargoAdmin">
-                  <i class="fa fa-briefcase"></i> Cargo <span class="required">*</span>
-                </label>
-                <select formControlName="cargo" id="cargoAdmin">
-                  <option value="">Selecione o cargo</option>
-                  <option *ngFor="let c of cargos" [value]="c.value">{{ c.label }}</option>
-                </select>
               </div>
 
               <div class="form-group">

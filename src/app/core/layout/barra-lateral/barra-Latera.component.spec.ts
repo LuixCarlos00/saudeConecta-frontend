@@ -6,6 +6,8 @@ import { DebugElement } from '@angular/core';
 import { Router } from '@angular/router';
 import { ControleAcessoApiService } from 'src/app/core/data-access/controle-acesso-api.service';
 import { BarraLateraComponent } from './barra-Latera.component';
+import { AtendimentoProprioService } from 'src/app/core/auth/atendimento-proprio.service';
+import { of } from 'rxjs';
 import { IMPORTS_TESTE_PADRAO, PROVIDERS_TESTE_PADRAO, SCHEMAS_TESTE_PADRAO } from 'src/app/testing/configuracao-teste';
 
 describe('BarraLateraComponent', () => {
@@ -69,5 +71,42 @@ describe('BarraLateraComponent - itens do SUPER_ADMIN', () => {
     fixture.componentInstance.navigateTo('GestaoAssinaturas');
     fixture.componentInstance.navigateTo('PendenciasManuais');
     expect(navegar.calls.allArgs()).toEqual([[['gestao-assinaturas']], [['pendencias-manuais']]]);
+  });
+});
+
+describe('BarraLateraComponent - Minha agenda do gestor que também atende', () => {
+  function montar(usuario: any, meuProfissionalId: number | null): ComponentFixture<BarraLateraComponent> {
+    TestBed.configureTestingModule({
+      declarations: [BarraLateraComponent],
+      imports: IMPORTS_TESTE_PADRAO,
+      providers: [
+        ...PROVIDERS_TESTE_PADRAO,
+        { provide: AtendimentoProprioService, useValue: { meuProfissionalId$: of(meuProfissionalId) } },
+      ],
+      schemas: SCHEMAS_TESTE_PADRAO
+    });
+    const fixture = TestBed.createComponent(BarraLateraComponent);
+    fixture.componentInstance.UsuarioLogado = usuario;
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const textos = (f: ComponentFixture<BarraLateraComponent>) =>
+    Array.from((f.nativeElement as HTMLElement).querySelectorAll('.nav-text')).map(e => e.textContent?.trim());
+
+  it('gestor com cadastro clínico ativo vê o item e ele abre a agenda filtrada', () => {
+    const fixture = montar({ id: 1, perfil: 'GESTOR', atende: true }, 7);
+    expect(textos(fixture)).toContain('Minha agenda');
+    const navegar = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    fixture.componentInstance.abrirMinhaAgenda();
+    expect(navegar).toHaveBeenCalledWith(['agenda-calendario'], { queryParams: { minha: 1 } });
+  });
+
+  it('claim do token diz que atende, mas o back não confirmou: sem o item (a agenda não teria como filtrar)', () => {
+    expect(textos(montar({ id: 1, perfil: 'GESTOR', atende: true }, null))).not.toContain('Minha agenda');
+  });
+
+  it('clínico não vê o item (a agenda dele já é só dele)', () => {
+    expect(textos(montar({ id: 2, perfil: 'CLINICO', atende: true }, 7))).not.toContain('Minha agenda');
   });
 });

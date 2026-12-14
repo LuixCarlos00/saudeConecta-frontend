@@ -1,4 +1,4 @@
-import { NgModule, LOCALE_ID } from '@angular/core';
+import { NgModule, LOCALE_ID, APP_INITIALIZER } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { registerLocaleData, DatePipe } from '@angular/common';
@@ -20,6 +20,7 @@ import { BarraSuperiorComponent } from './core/layout/barra-superior/barra-super
 import { NgChartsModule } from 'ng2-charts';
 import { MatBadgeModule } from '@angular/material/badge';
 import { CoreModule } from './core/core.module';
+import { AtendimentoProprioService } from './core/auth/atendimento-proprio.service';
 
 
 registerLocaleData(localePt);
@@ -45,7 +46,14 @@ registerLocaleData(localePt);
   providers: [
     provideAnimationsAsync(),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
-    DatePipe
+    DatePipe,
+    // Gestor que também atende: acompanha a liberação no back (o token não muda sem novo login)
+    {
+      provide: APP_INITIALIZER,
+      useFactory: (atendimento: AtendimentoProprioService) => () => atendimento.iniciar(),
+      deps: [AtendimentoProprioService],
+      multi: true,
+    },
   ],
   bootstrap: [AppComponent],
 })

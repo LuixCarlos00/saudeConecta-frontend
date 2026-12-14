@@ -21,6 +21,7 @@ import { NgChartsModule } from 'ng2-charts';
 import { ConfiguracoesRoutingModule } from './configuracoes-routing.module';
 import { ConfiguracoesSistemaComponent } from 'src/app/features/configuracoes/pages/configuracoes/configuracoes-sistema.component';
 import { FilterPipe } from 'src/app/shared/pipes/filter.pipe';
+import { AtendimentoGestoresComponent } from './components/atendimento-gestores/atendimento-gestores.component';
 
 /**
  * Modulo da area configuracoes: configuracoes do sistema.
@@ -29,6 +30,7 @@ import { FilterPipe } from 'src/app/shared/pipes/filter.pipe';
 @NgModule({
   declarations: [
     ConfiguracoesSistemaComponent,
+    AtendimentoGestoresComponent,
     FilterPipe,
   ],
   imports: [

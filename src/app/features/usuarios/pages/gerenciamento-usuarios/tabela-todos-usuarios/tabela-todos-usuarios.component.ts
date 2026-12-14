@@ -447,7 +447,7 @@ export class TabelaTodosUsuariosComponent implements OnInit, OnDestroy {
     const dialogRef = this.dialog.open(VisualizarEditarUsuarioComponent, {
       width: '650px',
       maxHeight: '90vh',
-      data: { usuario },
+      data: { usuario, emailBloqueado: this.isDonoProtegido(usuario) },
       panelClass: 'dialog-visualizar-editar'
     });
 
@@ -471,6 +471,27 @@ export class TabelaTodosUsuariosComponent implements OnInit, OnDestroy {
 
   isAdministrador(usuario: UsuarioUnificado): boolean {
     return usuario.categoria === 'Administrador';
+  }
+
+  /**
+   * Indica se a linha é o dono da conta.
+   *
+   * @param usuario Usuário unificado da tabela
+   * @returns true se for o administrador dono da conta
+   */
+  isDono(usuario: UsuarioUnificado): boolean {
+    return this.isAdministrador(usuario) && usuario.dadosOriginais?.isOwner === true;
+  }
+
+  /**
+   * Dono da conta visto por outro gestor: senha, e-mail, bloqueio e exclusão do dono só ele
+   * mesmo (ou o ROOT) altera. O back recusa do mesmo jeito; aqui só some o que não funcionaria.
+   *
+   * @param usuario Usuário unificado da tabela
+   * @returns true se o logado não pode mexer nesses dados do dono
+   */
+  isDonoProtegido(usuario: UsuarioUnificado): boolean {
+    return this.isDono(usuario) && !this.isProprioUsuario(usuario) && !this.controleAcessoService.isSuperAdmin();
   }
 
   /**

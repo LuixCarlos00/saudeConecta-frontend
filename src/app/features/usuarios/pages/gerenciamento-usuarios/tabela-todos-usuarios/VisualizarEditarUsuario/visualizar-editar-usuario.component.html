@@ -528,38 +528,15 @@
           </div>
         </div>
 
-        <!-- Cargo + Email (SUPER_ADMIN mostra cargo) -->
-        <div class="form-row" *ngIf="isSuperAdmin">
-          <div class="form-group">
-            <label class="form-label">
-              <i class="fa-solid fa-briefcase"></i> Cargo
-            </label>
-            <select class="form-input" formControlName="cargo" [attr.disabled]="!isEditMode ? true : null"
-              [class.input-edit]="isEditMode">
-              <option value="">Selecione o cargo</option>
-              <option *ngFor="let c of cargos" [value]="c.value">{{ c.label }}</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">
-              <i class="fa-solid fa-envelope"></i> E-mail <span class="required">*</span>
-            </label>
-            <input type="email" class="form-input" formControlName="email" [readonly]="!isEditMode"
-              [class.input-edit]="isEditMode">
-            <span class="error-message" *ngIf="formulario.get('email')?.touched && formulario.get('email')?.invalid">
-              {{ getCampoErro('email') }}
-            </span>
-          </div>
-        </div>
-
-        <!-- Email (não SUPER_ADMIN - formulário simples) -->
-        <div class="form-row" *ngIf="!isSuperAdmin">
+        <!-- Email (o cargo não é exibido: todo administrador é "Gestor") -->
+        <div class="form-row">
           <div class="form-group full-width">
             <label class="form-label">
               <i class="fa-solid fa-envelope"></i> E-mail <span class="required">*</span>
             </label>
             <input type="email" class="form-input" formControlName="email" [readonly]="!isEditMode"
-              [class.input-edit]="isEditMode">
+              [class.input-edit]="isEditMode && !data.emailBloqueado">
+            <span class="hint-text" *ngIf="isEditMode && data.emailBloqueado">Só o dono da conta troca o próprio e-mail.</span>
             <span class="error-message" *ngIf="formulario.get('email')?.touched && formulario.get('email')?.invalid">
               {{ getCampoErro('email') }}
             </span>

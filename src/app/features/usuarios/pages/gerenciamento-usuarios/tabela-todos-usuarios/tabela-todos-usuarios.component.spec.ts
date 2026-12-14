@@ -62,6 +62,33 @@ describe('TabelaTodosUsuariosComponent', () => {
     });
   });
 
+  describe('dono da conta protegido', () => {
+    const dono: any = { categoria: 'Administrador', dadosOriginais: { isOwner: true, usuarioId: 2 } };
+    const outroGestor: any = { categoria: 'Administrador', dadosOriginais: { isOwner: false, usuarioId: 3 } };
+
+    function logadoComo(id: number, superAdmin = false): void {
+      component.controleAcessoService.UsuarioLogado = { ...component.controleAcessoService.UsuarioLogado, id } as any;
+      spyOn(component.controleAcessoService, 'isSuperAdmin').and.returnValue(superAdmin);
+    }
+
+    it('outro gestor vê o dono sem senha, bloqueio e exclusão', () => {
+      logadoComo(3);
+      expect(component.isDono(dono)).toBeTrue();
+      expect(component.isDonoProtegido(dono)).toBeTrue();
+      expect(component.isDonoProtegido(outroGestor)).toBeFalse();
+    });
+
+    it('o próprio dono e o ROOT continuam podendo mexer', () => {
+      logadoComo(2);
+      expect(component.isDonoProtegido(dono)).toBeFalse();
+    });
+
+    it('ROOT não é barrado', () => {
+      logadoComo(99, true);
+      expect(component.isDonoProtegido(dono)).toBeFalse();
+    });
+  });
+
   describe('podeExcluir', () => {
     const admin: any = { categoria: 'Administrador' };
     const paciente: any = { categoria: 'Paciente' };

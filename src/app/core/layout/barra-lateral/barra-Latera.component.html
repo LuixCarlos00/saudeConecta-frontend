@@ -49,6 +49,15 @@
             </button>
         </li>
 
+        <!-- Minha agenda - gestor que também atende (só as consultas dele, com "Iniciar") -->
+        <li class="nav-item" *ngIf="gestorAtende()"
+            [class.active]="activeRoute === 'MinhaAgenda'">
+            <button class="nav-link" (click)="abrirMinhaAgenda()" title="Minha agenda">
+                <i class="fa-solid fa-user-doctor nav-icon"></i>
+                <span class="nav-text">Minha agenda</span>
+            </button>
+        </li>
+
 
       <!-- Relatórios - Profissional, Admin e Secretaria -->
       <li class="nav-item"

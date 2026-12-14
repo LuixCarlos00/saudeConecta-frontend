@@ -3,6 +3,7 @@ import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { Usuario } from 'src/app/shared/models/usuario';
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { AtendimentoProprioService } from 'src/app/core/auth/atendimento-proprio.service';
 import { ThemeService } from 'src/app/core/theme/theme.service';
 import { Subscription, filter } from 'rxjs';
 
@@ -34,11 +35,15 @@ export class BarraLateraComponent implements OnInit, OnDestroy {
 
   private subscriptions: Subscription[] = [];
 
+  /** Cadastro clínico do gestor logado; o mesmo valor que a agenda usa para filtrar. */
+  meuProfissionalId: number | null = null;
+
   constructor(
     private authService: AuthService,
     private router: Router,
     public ControleAcessoService: ControleAcessoApiService,
-    private themeService: ThemeService
+    private themeService: ThemeService,
+    private atendimentoProprio: AtendimentoProprioService
   ) { }
 
   ngOnInit(): void {
@@ -48,6 +53,8 @@ export class BarraLateraComponent implements OnInit, OnDestroy {
       if (usuario) this.UsuarioLogado = usuario;
     });
     this.subscriptions.push(userSub);
+
+    this.subscriptions.push(this.atendimentoProprio.meuProfissionalId$.subscribe(id => this.meuProfissionalId = id));
 
     // Observar mudanças de rota para destacar item ativo
     const routeSub = this.router.events
@@ -71,8 +78,30 @@ export class BarraLateraComponent implements OnInit, OnDestroy {
     this.subscriptions.forEach(sub => sub.unsubscribe());
   }
 
+  /**
+   * Gestor que também atende (liberado pelo dono da conta em Configurações → Atendimento).
+   * Usa o cadastro clínico vindo do back, a mesma fonte da agenda: o item só aparece quando o
+   * filtro da agenda tem como funcionar.
+   */
+  gestorAtende(): boolean {
+    return this.UsuarioLogado.perfil === 'GESTOR' && this.meuProfissionalId != null;
+  }
+
+  /** Abre a agenda já filtrada nas consultas do próprio gestor. */
+  abrirMinhaAgenda(): void {
+    this.router.navigate(['agenda-calendario'], { queryParams: { minha: 1 } });
+    this.activeRoute = 'MinhaAgenda';
+    if (this.isMobileOpen) {
+      this.closeMobileMenu();
+    }
+  }
+
   // Atualiza a rota ativa baseado na URL
   private updateActiveRoute(url: string): void {
+    if (url.startsWith('/agenda-calendario') && url.includes('minha=1')) {
+      this.activeRoute = 'MinhaAgenda';
+      return;
+    }
     const routeMap: { [key: string]: string } = {
       '/Dashboard': 'Dashboard',
       '/Prontuario': 'prontuario',

@@ -4,7 +4,6 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Observable, Subject, takeUntil } from 'rxjs';
 import { NotificacaoService } from 'src/app/core/notificacao/notificacao.service';
 import { extrairMensagemErro } from 'src/app/shared/utils/mensagem-erro-http';
-import { CARGOS_ADMIN_OPCOES, cargoDaLista } from 'src/app/shared/constants/cargos-admin.constant';
 
 import { PacienteApiService } from 'src/app/core/data-access/paciente-api.service';
 import { ProfissionalApiService } from 'src/app/core/data-access/profissional-api.service';
@@ -18,6 +17,8 @@ import { dataNascimentoValidator } from 'src/app/shared/validators/form-validato
 
 export interface DialogData {
   usuario: UsuarioUnificado;
+  /** Dono da conta aberto por outro gestor: o e-mail dele não pode ser trocado por aqui. */
+  emailBloqueado?: boolean;
 }
 
 @Component({
@@ -42,9 +43,6 @@ export class VisualizarEditarUsuarioComponent implements OnInit {
   isSuperAdmin = false;
   /** false quando o logado não pode editar este registro (ex.: Administrador sem ROLE_ADMIN). */
   podeEditar = true;
-
-  /** Cargos aceitos pelo back (lista única com as outras telas). */
-  readonly cargos = CARGOS_ADMIN_OPCOES;
 
   constructor(
     private notificacao: NotificacaoService,
@@ -146,7 +144,6 @@ export class VisualizarEditarUsuarioComponent implements OnInit {
           this.formulario = this.fb.group({
             id: [{ value: '', disabled: true }],
             nome: ['', [Validators.required, Validators.minLength(3)]],
-            cargo: [''],
             email: ['', [Validators.required, Validators.email]],
             // Dados da Organização
             nomeClinica: ['', [Validators.required]],
@@ -169,7 +166,8 @@ export class VisualizarEditarUsuarioComponent implements OnInit {
           this.formulario = this.fb.group({
             id: [{ value: '', disabled: true }],
             nome: ['', [Validators.required, Validators.minLength(3)]],
-            email: ['', [Validators.required, Validators.email]]
+            // Dono da conta aberto por outro gestor: e-mail travado e fora do envio (ver prepararDadosAdministrador)
+            email: [{ value: '', disabled: !!this.data.emailBloqueado }, [Validators.required, Validators.email]]
           });
         }
         break;
@@ -410,7 +408,6 @@ export class VisualizarEditarUsuarioComponent implements OnInit {
     return {
       id: dados.id,
       nome: dados.nome,
-      cargo: cargoDaLista(dados.cargo),
       email: dados.email,
       nomeClinica: dados.nomeClinica || '',
       razaoSocial: dados.razaoSocial || '',
@@ -474,7 +471,6 @@ export class VisualizarEditarUsuarioComponent implements OnInit {
     if (this.isSuperAdmin) {
       return {
         nome: formValues.nome,
-        cargo: formValues.cargo || null,
         email: formValues.email,
         nomeClinica: formValues.nomeClinica,
         razaoSocial: formValues.razaoSocial || null,
@@ -491,7 +487,9 @@ export class VisualizarEditarUsuarioComponent implements OnInit {
         complemento: formValues.complemento || null,
       };
     }
-    return { codigo: codigo, nome: formValues.nome, email: formValues.email };
+    // E-mail travado (dono aberto por outro gestor) vai nulo: o back mantém o atual
+    const email = this.data.emailBloqueado ? null : formValues.email;
+    return { codigo: codigo, nome: formValues.nome, email };
   }
 
   /**

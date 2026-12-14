@@ -263,6 +263,32 @@ export function podeEditarConsultaPorPerfil(status: string, ehAdmin: boolean, eh
   return (status === 'AGENDADA' || status === 'CONFIRMADA') && ehAdmin;
 }
 
+/**
+ * O botão "Iniciar / Retomar atendimento" aparece no drawer? Só para consulta confirmada e para
+ * quem atende. O clínico só enxerga as próprias consultas; o gestor que também atende vê a
+ * agenda da clínica inteira, então só inicia as consultas marcadas com ele.
+ *
+ * @param status                status da consulta
+ * @param usuario               usuário logado (perfil, claim atende e id)
+ * @param profissionalUsuarioId usuário do profissional da consulta
+ * @returns true quando o usuário pode iniciar o atendimento
+ */
+export function podeIniciarConsulta(
+  status: string,
+  usuario: { id?: number; perfil?: string; atende?: boolean } | null | undefined,
+  profissionalUsuarioId: number | null | undefined,
+): boolean {
+  if (status !== 'CONFIRMADA' || !usuario) {
+    return false;
+  }
+  if (usuario.perfil === 'CLINICO') {
+    return true;
+  }
+  return usuario.atende === true
+    && profissionalUsuarioId != null
+    && Number(profissionalUsuarioId) === Number(usuario.id);
+}
+
 /** A consulta já tem atendimento em andamento (rascunho salvo)? */
 export function temRascunho(consultasComRascunho: Set<number>, consulta: Consultav2 | null | undefined): boolean {
   return !!consulta && consultasComRascunho.has(consulta.id);

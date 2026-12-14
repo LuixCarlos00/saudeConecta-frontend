@@ -32,7 +32,25 @@
         (click)="setActiveTab('planejamentos'); carregarProcedimentosPadrao()">
         <span>Planejamentos</span>
       </button>
+
+      <button class="tab-button" *ngIf="podeVerAbaAtendimento" (click)="setActiveTab('atendimento')">
+        <span>Atendimento</span>
+      </button>
     </div>
+
+    <!-- Seção de Atendimento: gestor que também atende como clínico -->
+    <section class="config-section graficos-section" *ngIf="activeTab === 'atendimento' && podeVerAbaAtendimento">
+      <div class="section-header">
+        <div>
+          <h2>Gestor que também atende</h2>
+          <p class="section-subtitle">
+            Quem administra a clínica e também atende pacientes pode ter agenda própria e iniciar
+            consultas sem trocar de login.
+          </p>
+        </div>
+      </div>
+      <app-atendimento-gestores></app-atendimento-gestores>
+    </section>
 
     <!-- Seção de Temas -->
     <section class="config-section" *ngIf="activeTab === 'temas'">

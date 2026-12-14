@@ -83,13 +83,6 @@
         </div>
 
         <div class="field-group">
-          <label class="field-label" for="cs-cargo"><span class="req">*</span> Cargo</label>
-          <select id="cs-cargo" class="field-input" formControlName="cargo">
-            <option *ngFor="let c of cargos" [value]="c.value">{{ c.label }}</option>
-          </select>
-        </div>
-
-        <div class="field-group">
           <label class="field-label"><span class="req">*</span> E-mail</label>
           <input type="email" class="field-input" formControlName="email" placeholder="voce@clinica.com.br">
           <div class="field-error" *ngIf="formulario.get('email')?.invalid && formulario.get('email')?.touched">
@@ -246,8 +239,8 @@
           <strong>{{ isJuridica ? formulario.get('cnpj')?.value : formulario.get('cpf')?.value }}</strong>
         </div>
         <div class="resumo__item">
-          <span>Cargo</span>
-          <strong>{{ formulario.get('cargo')?.value }}</strong>
+          <span>Perfil de acesso</span>
+          <strong>{{ perfilAdmin }}</strong>
         </div>
         <div class="resumo__item">
           <span>E-mail</span>

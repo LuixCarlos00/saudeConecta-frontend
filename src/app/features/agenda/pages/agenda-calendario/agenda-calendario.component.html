@@ -10,6 +10,15 @@
       <span class="subtitulo">{{ tituloAtual }} </span>
 
 
+      <!-- Gestor que também atende: alterna entre a agenda da clínica e só as consultas dele -->
+      <button type="button" class="btn-minha-agenda" *ngIf="meuProfissionalId != null"
+              [class.ativo]="soMinhaAgenda" [attr.aria-pressed]="soMinhaAgenda"
+              (click)="alternarMinhaAgenda()"
+              [title]="soMinhaAgenda ? 'Voltar para a agenda da clínica' : 'Ver só as minhas consultas'">
+        <i class="fa-solid fa-user-doctor" aria-hidden="true"></i>
+        {{ soMinhaAgenda ? 'Minha agenda' : 'Ver minha agenda' }}
+      </button>
+
       <div class="nova-consulta-wrapper" *ngIf="controleAcesso.isAdmin() || controleAcesso.isRecepcionista()">
         <button class="btn-nova-consulta" (click)="abrirNovaConsulta($event)">
           <i class="fa-solid fa-plus"></i>

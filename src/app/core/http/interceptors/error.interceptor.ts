@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpEvent, HttpHandler, HttpInterceptor, HttpRequest, HttpErrorResponse } from '@angular/common/http';
+import { HttpContextToken, HttpEvent, HttpHandler, HttpInterceptor, HttpRequest, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
@@ -18,6 +18,12 @@ const CODIGO_TROCA_SENHA_OBRIGATORIA = 'TROCA_SENHA_OBRIGATORIA';
 
 /** Janela em que um novo aviso de plano suspenso é suprimido após o anterior ser fechado. */
 const DEBOUNCE_AVISO_MS = 5000;
+
+/**
+ * Marca uma chamada de fundo cujo 403 o próprio chamador trata (ex.: a checagem de atendimento do
+ * gestor na carga do app): sem aviso de plano e sem redirecionar. O 401 continua deslogando.
+ */
+export const SEM_AVISO_403 = new HttpContextToken<boolean>(() => false);
 
 /**
  * Interceptor para tratamento global de erros HTTP
@@ -46,7 +52,7 @@ export class ErrorInterceptor implements HttpInterceptor {
         }
 
         // Trata erros de permissão
-        if (error.status === 403) {
+        if (error.status === 403 && !request.context.get(SEM_AVISO_403)) {
           this.handleForbidden(error);
         }
 

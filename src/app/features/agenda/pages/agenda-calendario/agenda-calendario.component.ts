@@ -5,6 +5,8 @@ import { NotificacaoService } from 'src/app/core/notificacao/notificacao.service
 import { ConsultaApiService } from 'src/app/core/data-access/consulta-api.service';
 import { ConsultaStateService } from 'src/app/features/agenda/data-access/consulta-state.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { AtendimentoProprioService } from 'src/app/core/auth/atendimento-proprio.service';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ControleAcessoApiService } from 'src/app/core/data-access/controle-acesso-api.service';
 import { Consultav2 } from 'src/app/shared/models/consultav2';
 import { Usuario } from 'src/app/shared/models/usuario';
@@ -97,6 +99,11 @@ export class AgendaCalendarioComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
+  /** Gestor que também atende: id do cadastro de profissional dele (nulo se não atende). */
+  meuProfissionalId: number | null = null;
+  /** Veio do painel por "Abrir minha agenda": filtra assim que o id do profissional chegar. */
+  private abrirSoMinhaAgenda = false;
+
   constructor(
     private notificacao: NotificacaoService,
     private consultaService: ConsultaApiService,
@@ -108,6 +115,9 @@ export class AgendaCalendarioComponent implements OnInit, OnDestroy {
     private acoesConsulta: AcoesConsultaService,
     private configuracoesConsultaService: ConfiguracoesConsultaApiService,
     private rascunhoApi: RascunhoAtendimentoApiService,
+    private atendimentoProprio: AtendimentoProprioService,
+    private route: ActivatedRoute,
+    private router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -123,6 +133,37 @@ export class AgendaCalendarioComponent implements OnInit, OnDestroy {
         this.UsuarioLogado = usuario!;
         this.carregarConsultas();
         this.carregarRascunhos();
+      });
+
+    // A liberação do atendimento do gestor chega depois da carga (vem do back): atualiza o
+    // usuário passado à gaveta (botão "Iniciar") e busca os rascunhos quando ele passa a atender.
+    this.authService.currentUser$
+      .pipe(filter(u => !!u && !!u.id), takeUntil(this.destroy$))
+      .subscribe(usuario => {
+        const passouAAtender = usuario!.atende === true && this.UsuarioLogado?.atende !== true;
+        this.UsuarioLogado = usuario!;
+        if (passouAAtender) { this.carregarRascunhos(); }
+        this.cdr.markForCheck();
+      });
+
+    // "Minha agenda" (menu ou painel) chega como ?minha=1, inclusive com a tela já aberta;
+    // sem o parâmetro (item "Agenda Calendário") volta para a agenda da clínica
+    this.route.queryParamMap
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(params => {
+        this.abrirSoMinhaAgenda = params.get('minha') === '1';
+        if (!this.abrirSoMinhaAgenda && this.soMinhaAgenda) {
+          this.filtroProfissional = '';
+          this.aplicarFiltros();
+        }
+        this.aplicarMinhaAgendaPendente();
+      });
+    this.atendimentoProprio.meuProfissionalId$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(id => {
+        this.meuProfissionalId = id;
+        this.aplicarMinhaAgendaPendente();
+        this.cdr.markForCheck();
       });
 
     this.consultaState.cadastroRealizado$
@@ -192,6 +233,10 @@ export class AgendaCalendarioComponent implements OnInit, OnDestroy {
 
   private extrairProfissionais(): void {
     const { profissionais, especialidades } = extrairProfissionaisEEspecialidades(this.todasConsultas);
+    // Gestor que atende sem consultas no período: o select precisa da opção dele para mostrar o filtro
+    if (this.meuProfissionalId != null && !profissionais.some(p => Number(p.id) === this.meuProfissionalId)) {
+      profissionais.unshift({ id: this.meuProfissionalId, nome: 'Eu' } as any);
+    }
     this.profissionaisDisponiveis = profissionais;
     this.especialidadesDisponiveis = especialidades;
   }
@@ -227,6 +272,37 @@ export class AgendaCalendarioComponent implements OnInit, OnDestroy {
     this.aplicarFiltros();
   }
 
+  /** Gestor que também atende: a agenda está mostrando só as consultas dele. */
+  get soMinhaAgenda(): boolean {
+    return this.meuProfissionalId != null && this.filtroProfissional === String(this.meuProfissionalId);
+  }
+
+  /** Filtra nas consultas do gestor quando pedido por ?minha=1 e o id do profissional já chegou. */
+  private aplicarMinhaAgendaPendente(): void {
+    if (this.meuProfissionalId == null || !this.abrirSoMinhaAgenda) { return; }
+    this.abrirSoMinhaAgenda = false;
+    this.filtroProfissional = String(this.meuProfissionalId);
+    this.aplicarFiltros();
+  }
+
+  /** Liga ou desliga o filtro "Minha agenda" (as consultas do próprio gestor). */
+  alternarMinhaAgenda(): void {
+    if (this.meuProfissionalId == null) { return; }
+    this.filtroProfissional = this.soMinhaAgenda ? '' : String(this.meuProfissionalId);
+    this.aplicarFiltros();
+    this.sincronizarUrlMinhaAgenda();
+  }
+
+  /**
+   * Mantém ?minha=1 em dia com o filtro: o item "Minha agenda" do menu fica destacado só quando
+   * vale, e clicar nele de novo depois de desligar o filtro volta a filtrar (URL diferente).
+   */
+  private sincronizarUrlMinhaAgenda(): void {
+    const minha = this.soMinhaAgenda ? 1 : null;
+    if ((this.route.snapshot?.queryParamMap?.get('minha') === '1') === (minha === 1)) { return; }
+    this.router.navigate([], { relativeTo: this.route, queryParams: { minha }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
   limparFiltros(): void {
     this.filtroFinalizadas = false;
     this.filtroBusca = '';
@@ -234,6 +310,7 @@ export class AgendaCalendarioComponent implements OnInit, OnDestroy {
     this.filtroProfissional = '';
     this.filtroStatusSelecionados = [];
     this.aplicarFiltros();
+    this.sincronizarUrlMinhaAgenda();
   }
 
   // ========== GERAÇÃO DO CALENDÁRIO ==========
@@ -402,7 +479,7 @@ export class AgendaCalendarioComponent implements OnInit, OnDestroy {
 
   /** Busca de uma vez os rascunhos do profissional logado para trocar "Iniciar" por "Retomar atendimento". */
   private carregarRascunhos(): void {
-    if (this.UsuarioLogado?.perfil !== 'CLINICO') { return; }
+    if (this.UsuarioLogado?.perfil !== 'CLINICO' && this.UsuarioLogado?.atende !== true) { return; }
     this.rascunhoApi.listarMeus()
       .pipe(takeUntil(this.destroy$))
       .subscribe({

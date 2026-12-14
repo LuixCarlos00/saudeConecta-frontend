@@ -41,7 +41,9 @@
           <div class="user-info">
             <div class="user-avatar">{{ usuario.nome | slice:0:1 }}</div>
             <div class="user-details">
-              <span class="user-name">{{ usuario.nome }}</span>
+              <span class="user-name">{{ usuario.nome }}
+                <span class="dono-badge" *ngIf="isDono(usuario)" title="Quem criou a conta da clínica">Dono da conta</span>
+              </span>
               <span class="user-org" *ngIf="usuario.nomeOrganizacao">{{ usuario.nomeOrganizacao }}</span>
               <span class="user-code" *ngIf="!usuario.nomeOrganizacao">#{{ usuario.codigo }}</span>
             </div>
@@ -100,17 +102,17 @@
           </button>
 
           <mat-menu #menuAcoes="matMenu" xPosition="before">
-            <button mat-menu-item *ngIf="!isPaciente(usuario)" (click)="abrirTrocaSenha(usuario)">
+            <button mat-menu-item *ngIf="!isPaciente(usuario) && !isDonoProtegido(usuario)" (click)="abrirTrocaSenha(usuario)">
               <i class="fa-solid fa-key menu-item-icon"></i>
               <span>Alterar senha</span>
             </button>
 
-            <button mat-menu-item *ngIf="!isProprioUsuario(usuario)" (click)="alternarStatusUsuario(usuario)">
+            <button mat-menu-item *ngIf="!isProprioUsuario(usuario) && !isDonoProtegido(usuario)" (click)="alternarStatusUsuario(usuario)">
               <i class="fa-solid menu-item-icon" [ngClass]="usuario.status ? 'fa-lock-open' : 'fa-lock'"></i>
               <span>{{ usuario.status ? 'Bloquear usuário' : 'Desbloquear usuário' }}</span>
             </button>
 
-            <button mat-menu-item class="menu-item-danger" *ngIf="!isProprioUsuario(usuario) && podeExcluir(usuario)" (click)="confirmarDelecao(usuario)">
+            <button mat-menu-item class="menu-item-danger" *ngIf="!isProprioUsuario(usuario) && !isDonoProtegido(usuario) && podeExcluir(usuario)" (click)="confirmarDelecao(usuario)">
               <i class="fa-solid fa-trash menu-item-icon"></i>
               <span>Excluir usuário</span>
             </button>
